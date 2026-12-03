@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mail Nội Bộ</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --surface: #ffffff;
+      --border: #dfe4ea;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #0f4c81;
+      --primary-hover: #0b3961;
+      --danger: #b91c1c;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+
+    .login-wrap {
+      max-width: 380px; margin: 80px auto; background: var(--surface);
+      padding: 24px; border: 1px solid var(--border); border-radius: 8px;
+    }
+    .login-wrap h2 { margin: 0 0 16px; font-size: 20px; }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 14px; background: #fff; color: var(--text);
+    }
+    .field textarea { min-height: 150px; resize: vertical; }
+
+    button {
+      padding: 8px 14px; border: 1px solid transparent; border-radius: 6px;
+      font-size: 14px; cursor: pointer; background: var(--primary); color: #fff;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary { background: #fff; color: var(--text); border-color: var(--border); }
+    button.secondary:hover { background: #f8fafc; }
+    button.danger { background: var(--danger); }
+
+    .app { display: none; height: 100vh; flex-direction: column; }
+    header {
+      height: 52px; background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 0 16px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { font-weight: 700; font-size: 16px; color: var(--primary); }
+    .user-bar { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+
+    .main { flex: 1; display: grid; grid-template-columns: 200px 340px 1fr; min-height: 0; }
+    .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent; color: var(--text);
+      padding: 9px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .nav-btn:hover { background: #f1f5f9; }
+    .nav-btn.active { background: #e6f0fa; color: var(--primary); font-weight: 600; }
+
+    .msg-list { background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; }
+    .msg-item {
+      padding: 12px 14px; border-bottom: 1px solid var(--border); cursor: pointer;
+    }
+    .msg-item:hover { background: #f8fafc; }
+    .msg-item.active { background: #eef5fc; }
+    .msg-item.unread .msg-sub { font-weight: 700; }
+    .msg-top { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .msg-sub { font-size: 14px; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .msg-snippet { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .reader { padding: 20px; overflow-y: auto; background: var(--bg); }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
+    .err { color: var(--danger); font-size: 13px; margin-top: 8px; }
+    .empty { color: var(--muted); font-size: 14px; padding: 24px; text-align: center; }
+    .meta { font-size: 13px; color: var(--muted); margin: 8px 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .body-text { white-space: pre-wrap; line-height: 1.55; font-size: 14px; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
+
+    @media (max-width: 820px) {
+      .main { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; height: auto; }
+      .app { height: auto; min-height: 100vh; }
+      .sidebar { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      .nav-btn { width: auto; white-space: nowrap; }
+      .msg-list { max-height: 260px; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="loginView" class="login-wrap">
+    <h2>Đăng nhập Mail Nội Bộ</h2>
+    <form id="loginForm">
+      <div class="field">
+        <label>Email nội bộ</label>
+        <input type="email" id="loginEmail" required placeholder="admin@noibo.local" />
+      </div>
+      <div class="field">
+        <label>Mật khẩu</label>
+        <input type="password" id="loginPass" required placeholder="••••••••" />
+      </div>
+      <button type="submit" style="width:100%">Đăng nhập</button>
+      <div id="loginErr" class="err"></div>
+    </form>
+  </div>
+
+  <div id="appView" class="app">
+    <header>
+      <div class="brand">MAIL NỘI BỘ</div>
+      <div class="user-bar">
+        <span id="userInfo"></span>
+        <button class="secondary" id="refreshBtn">Làm mới</button>
+        <button class="secondary" id="logoutBtn">Đăng xuất</button>
+      </div>
+    </header>
+
+    <div class="main">
+      <aside class="sidebar">
+        <button id="composeBtn">+ Soạn thư</button>
+        <button class="nav-btn active" data-tab="inbox">
+          <span>Hộp thư đến</span>
+          <span id="unreadCount"></span>
+        </button>
+        <button class="nav-btn" data-tab="sent">Thư đã gửi</button>
+        <button class="nav-btn" data-tab="adminUsers" id="adminUsersBtn" style="display:none">Quản lý tài khoản</button>
+        <button class="nav-btn" data-tab="changePass">Đổi mật khẩu</button>
+      </aside>
+
+      <section id="msgList" class="msg-list">
+        <div class="empty">Đang tải...</div>
+      </section>
+
+      <section id="readerPane" class="reader">
+        <div class="empty">Chọn một thư để xem nội dung hoặc bấm "+ Soạn thư".</div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwXq46vqO49JyMChYWuK0Gq353HIwKS4hKof35aViIZfdEkbiL63-For8EDuXkrtCDInQ/exec';
+
+    const state = {
+      user: null,
+      token: null,
+      tab: 'inbox',
+      inbox: [],
+      sent: [],
+      users: [],
+      selectedId: null,
+      composing: false
+    };
+
+    async function sha256Hex(str) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+      return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function saveSession(user, token) {
+      state.user = user;
+      state.token = token;
+      sessionStorage.setItem('internal_mail_session', JSON.stringify({ user, token }));
+    }
+
+    function loadSession() {
+      try {
+        const raw = sessionStorage.getItem('internal_mail_session');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.user = parsed.user || null;
+          state.token = parsed.token || null;
+        }
+      } catch (_) {}
+    }
+
+    function handleAuthFailure(data) {
+      if (data && data.code === 'UNAUTHORIZED') {
+        showLogin('Phiên đăng nhập đã hết hạn hoặc không hợp lệ, vui lòng đăng nhập lại.');
+        return true;
+      }
+      return false;
+    }
+
+    async function apiGet(params) {
+      const url = new URL(API_URL);
+      const merged = Object.assign({}, params, state.token ? { token: state.token } : {});
+      Object.entries(merged).forEach(([k, v]) => url.searchParams.set(k, v));
+      const res = await fetch(url.toString());
+      const data = await res.json();
+      handleAuthFailure(data);
+      return data;
+    }
+
+    async function apiPost(bodyObj) {
+      const payload = Object.assign({}, bodyObj, state.token && !bodyObj.token ? { token: state.token } : {});
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (bodyObj.action !== 'login') handleAuthFailure(data);
+      return data;
+    }
+
+    function escapeHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function formatTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return isNaN(d) ? iso : d.toLocaleString('vi-VN', { hour12: false });
+    }
+
+    function showApp() {
+      document.getElementById('loginView').style.display = 'none';
+      document.getElementById('appView').style.display = 'flex';
+      document.getElementById('userInfo').textContent =
+        `${state.user.name || state.user.email} (${state.user.email})`;
+      document.getElementById('adminUsersBtn').style.display =
+        state.user.role === 'admin' ? 'flex' : 'none';
+      loadMailbox();
+      loadUsers();
+    }
+
+    function showLogin(errMsg = '') {
+      state.user = null;
+      state.token = null;
+      sessionStorage.removeItem('internal_mail_session');
+      document.getElementById('appView').style.display = 'none';
+      document.getElementById('loginView').style.display = 'block';
+      document.getElementById('loginErr').textContent = errMsg;
+    }
+
+    async function loadUsers() {
+      const data = await apiGet({ action: 'users' });
+      if (data.ok) state.users = data.users || [];
+    }
+
+    async function loadMailbox() {
+      document.getElementById('msgList').innerHTML = '<div class="empty">Đang tải thư...</div>';
+      const data = await apiGet({ action: 'mailbox', email: state.user.email });
+      if (!data.ok) {
+        document.getElementById('msgList').innerHTML = `<div class="empty">${escapeHtml(data.error)}</div>`;
+        return;
+      }
+      state.inbox = data.inbox || [];
+      state.sent = data.sent || [];
+      updateUnreadBadge();
+      renderList();
+    }
+
+    function updateUnreadBadge() {
+      const count = state.inbox.filter(m => m.status === 'unread').length;
+      document.getElementById('unreadCount').textContent = count > 0 ? `(${count})` : '';
+    }
+
+    function renderList() {
+      const listEl = document.getElementById('msgList');
+      const items = state.tab === 'inbox' ? state.inbox : state.sent;
+
+      if (!items.length) {
+        listEl.innerHTML = `<div class="empty">${state.tab === 'inbox' ? 'Hộp thư đến trống' : 'Chưa gửi thư nào'}</div>`;
+        return;
+      }
+
+      listEl.innerHTML = items.map(m => {
+        const isUnread = state.tab === 'inbox' && m.status === 'unread';
+        const isActive = !state.composing && state.selectedId === m.id;
+        const peer = state.tab === 'inbox' ? `Từ: ${m.fromEmail}` : `Đến: ${m.toEmail}`;
+        return `
+          <div class="msg-item ${isUnread ? 'unread' : ''} ${isActive ? 'active' : ''}" data-id="${escapeHtml(m.id)}">
+            <div class="msg-top">
+              <span>${escapeHtml(peer)}</span>
+              <span>${escapeHtml(formatTime(m.createdAt))}</span>
+            </div>
+            <div class="msg-sub">${escapeHtml(m.subject)}</div>
+            <div class="msg-snippet">${escapeHtml(m.body)}</div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.msg-item').forEach(el => {
+        el.addEventListener('click', () => openMessage(el.dataset.id));
+      });
+    }
+
+    async function openMessage(id) {
+      state.composing = false;
+      state.selectedId = id;
+      renderList();
+
+      const pool = state.tab === 'inbox' ? state.inbox : state.sent;
+      const msg = pool.find(m => m.id === id);
+      if (!msg) return;
+
+      if (state.tab === 'inbox' && msg.status === 'unread') {
+        msg.status = 'read';
+        updateUnreadBadge();
+        renderList();
+        apiPost({ action: 'markRead', id: msg.id });
+      }
+
+      document.getElementById('readerPane').innerHTML = `
+        <div class="card">
+          <div class="toolbar">
+            <button class="secondary" id="replyBtn">Trả lời</button>
+            <button class="danger" id="delBtn">Xóa thư</button>
+          </div>
+          <h3 style="margin:0">${escapeHtml(msg.subject)}</h3>
+          <div class="meta">
+            <div><strong>Từ:</strong> ${escapeHtml(msg.fromEmail)}</div>
+            <div><strong>Đến:</strong> ${escapeHtml(msg.toEmail)}</div>
+            <div><strong>Thời gian:</strong> ${escapeHtml(formatTime(msg.createdAt))}</div>
+          </div>
+          <div class="body-text">${escapeHtml(msg.body)}</div>
+        </div>
+      `;
+
+      document.getElementById('replyBtn').addEventListener('click', () => {
+        const targetAddr = state.tab === 'inbox' ? msg.fromEmail : msg.toEmail;
+        const replySub = msg.subject.startsWith('Re: ') ? msg.subject : `Re: ${msg.subject}`;
+        renderCompose(targetAddr, replySub, `\n\n--- Thư trước (${formatTime(msg.createdAt)}) ---\n${msg.body}`);
+      });
+
+      document.getElementById('delBtn').addEventListener('click', async () => {
+        const res = await apiPost({ action: 'deleteMsg', id: msg.id });
+        if (res.ok) {
+          state.selectedId = null;
+          document.getElementById('readerPane').innerHTML = '<div class="empty">Đã xóa thư.</div>';
+          await loadMailbox();
+        }
+      });
+    }
+
+    function renderCompose(toDefault = '', subjectDefault = '', bodyDefault = '') {
+      state.composing = true;
+      state.selectedId = null;
+      renderList();
+
+      const optionsHtml = state.users
+        .filter(u => u.email !== state.user.email)
+        .map(u => `<option value="${escapeHtml(u.email)}">${escapeHtml(u.name ? `${u.name} <${u.email}>` : u.email)}</option>`)
+        .join('');
+
+      document.getElementById('readerPane').innerHTML = `
+        <div class="card">
+          <h3 style="margin:0 0 14px">Soạn thư mới</h3>
+          <form id="composeForm">
+            <div class="field">
+              <label>Người nhận (chọn danh sách hoặc nhập email)</label>
+              <input list="userList" id="toInput" value="${escapeHtml(toDefault)}" required placeholder="nhansu@noibo.local" />
+              <datalist id="userList">${optionsHtml}</datalist>
+            </div>
+            <div class="field">
+              <label>Tiêu đề</label>
+              <input type="text" id="subInput" value="${escapeHtml(subjectDefault)}" required placeholder="Nhập tiêu đề..." />
+            </div>
+            <div class="field">
+              <label>Nội dung</label>
+              <textarea id="bodyInput" required placeholder="Nhập nội dung thư...">${escapeHtml(bodyDefault)}</textarea>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button type="submit" id="sendSubmitBtn">Gửi thư</button>
+              <button type="button" class="secondary" id="cancelComposeBtn">Hủy</button>
+            </div>
+            <div id="composeErr" class="err"></div>
+          </form>
+        </div>
+      `;
+
+      document.getElementById('cancelComposeBtn').addEventListener('click', () => {
+        state.composing = false;
+        document.getElementById('readerPane').innerHTML = '<div class="empty">Đã hủy soạn thư.</div>';
+      });
+
+      document.getElementById('composeForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('sendSubmitBtn');
+        const errEl = document.getElementById('composeErr');
+        errEl.textContent = '';
+        btn.disabled = true;
+        btn.textContent = 'Đang gửi...';
+
+        const toEmail = document.getElementById('toInput').value.trim().toLowerCase();
+        const subject = document.getElementById('subInput').value.trim();
+        const body = document.getElementById('bodyInput').value.trim();
+
+        const res = await apiPost({
+          action: 'send',
+          toEmail,
+          subject,
+          body
+        });
+
+        btn.disabled = false;
+        btn.textContent = 'Gửi thư';
+
+        if (!res.ok) {
+          errEl.textContent = res.error || 'Gửi thư thất bại';
+          return;
+        }
+
+        state.composing = false;
+        state.tab = 'sent';
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'sent'));
+        document.getElementById('readerPane').innerHTML = '<div class="empty">Đã gửi thư thành công.</div>';
+        await loadMailbox();
+      });
+    }
+
+    function renderCreateUser() {
+      state.composing = false;
+      state.selectedId = null;
+      document.getElementById('msgList').innerHTML =
+        '<div class="empty">Tạo tài khoản nhân viên mới. Mật khẩu sẽ được băm SHA-256 ở máy chủ Apps Script.</div>';
+
+      document.getElementById('readerPane').innerHTML = `
+        <div class="card">
+          <h3 style="margin:0 0 14px">Tạo tài khoản mail nội bộ</h3>
+          <form id="createUserForm">
+            <div class="field">
+              <label>Email nội bộ</label>
+              <input type="email" id="newEmail" required placeholder="nhanvien@noibo.local" />
+            </div>
+            <div class="field">
+              <label>Họ và tên</label>
+              <input type="text" id="newName" required placeholder="Nguyễn Văn A" />
+            </div>
+            <div class="field">
+              <label>Phòng ban</label>
+              <input type="text" id="newDept" placeholder="Kinh doanh / Kỹ thuật" />
+            </div>
+            <div class="field">
+              <label>Mật khẩu khởi tạo (tối thiểu 6 ký tự)</label>
+              <input type="password" id="newPass" minlength="6" required placeholder="••••••••" />
+            </div>
+            <div class="field">
+              <label>Vai trò</label>
+              <select id="newRole">
+                <option value="user">Nhân viên (user)</option>
+                <option value="admin">Quản trị viên (admin)</option>
+              </select>
+            </div>
+            <button type="submit" id="createUserBtn">Tạo tài khoản</button>
+            <div id="createUserMsg" class="err"></div>
+          </form>
+        </div>
+      `;
+
+      document.getElementById('createUserForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('createUserBtn');
+        const msgEl = document.getElementById('createUserMsg');
+        msgEl.style.color = '#b91c1c';
+        msgEl.textContent = 'Đang tạo tài khoản...';
+        btn.disabled = true;
+
+        const res = await apiPost({
+          action: 'createUser',
+          email: document.getElementById('newEmail').value.trim().toLowerCase(),
+          name: document.getElementById('newName').value.trim(),
+          dept: document.getElementById('newDept').value.trim(),
+          password: document.getElementById('newPass').value,
+          role: document.getElementById('newRole').value
+        });
+
+        btn.disabled = false;
+        if (!res.ok) {
+          msgEl.textContent = res.error || 'Tạo tài khoản thất bại';
+          return;
+        }
+
+        msgEl.style.color = '#15803d';
+        msgEl.textContent = `Đã tạo tài khoản ${res.user.email}`;
+        e.target.reset();
+        await loadUsers();
+      });
+    }
+
+    function renderChangePassword() {
+      state.composing = false;
+      state.selectedId = null;
+      document.getElementById('msgList').innerHTML =
+        '<div class="empty">Đổi mật khẩu cho tài khoản hiện tại.</div>';
+
+      document.getElementById('readerPane').innerHTML = `
+        <div class="card">
+          <h3 style="margin:0 0 14px">Đổi mật khẩu</h3>
+          <form id="changePassForm">
+            <div class="field">
+              <label>Mật khẩu hiện tại</label>
+              <input type="password" id="curPass" required placeholder="••••••••" />
+            </div>
+            <div class="field">
+              <label>Mật khẩu mới (tối thiểu 6 ký tự)</label>
+              <input type="password" id="newPassInput" minlength="6" required placeholder="••••••••" />
+            </div>
+            <div class="field">
+              <label>Nhập lại mật khẩu mới</label>
+              <input type="password" id="confirmPassInput" minlength="6" required placeholder="••••••••" />
+            </div>
+            <button type="submit" id="changePassBtn">Cập nhật mật khẩu</button>
+            <div id="changePassMsg" class="err"></div>
+          </form>
+        </div>
+      `;
+
+      document.getElementById('changePassForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('changePassBtn');
+        const msgEl = document.getElementById('changePassMsg');
+        const currentPassword = document.getElementById('curPass').value;
+        const newPassword = document.getElementById('newPassInput').value;
+        const confirmPassword = document.getElementById('confirmPassInput').value;
+
+        msgEl.style.color = '#b91c1c';
+        if (newPassword !== confirmPassword) {
+          msgEl.textContent = 'Mật khẩu mới nhập lại không khớp';
+          return;
+        }
+
+        btn.disabled = true;
+        msgEl.textContent = 'Đang cập nhật...';
+
+        const res = await apiPost({
+          action: 'changePassword',
+          currentPassword,
+          newPassword
+        });
+
+        btn.disabled = false;
+        if (!res.ok) {
+          msgEl.textContent = res.error || 'Đổi mật khẩu thất bại';
+          return;
+        }
+
+        msgEl.style.color = '#15803d';
+        msgEl.textContent = res.message || 'Đổi mật khẩu thành công';
+        e.target.reset();
+      });
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('loginErr');
+      errEl.style.color = '#b91c1c';
+      errEl.textContent = 'Đang xác thực...';
+      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+      const pass = document.getElementById('loginPass').value;
+      const passwordHash = await sha256Hex(pass);
+
+      const res = await apiPost({ action: 'login', email, passwordHash });
+      if (!res.ok) {
+        errEl.textContent = res.error || 'Đăng nhập thất bại';
+        return;
+      }
+      errEl.textContent = '';
+      saveSession(res.user, res.token);
+      showApp();
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => showLogin());
+    document.getElementById('refreshBtn').addEventListener('click', loadMailbox);
+    document.getElementById('composeBtn').addEventListener('click', () => renderCompose());
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.tab = btn.dataset.tab;
+        state.composing = false;
+        state.selectedId = null;
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
+
+        if (state.tab === 'adminUsers') {
+          renderCreateUser();
+          return;
+        }
+        if (state.tab === 'changePass') {
+          renderChangePassword();
+          return;
+        }
+
+        document.getElementById('readerPane').innerHTML = '<div class="empty">Chọn một thư để xem nội dung.</div>';
+        renderList();
+      });
+    });
+
+    loadSession();
+    if (state.user && state.token) showApp();
+  </script>
+</body>
+</html>
