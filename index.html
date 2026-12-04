@@ -341,6 +341,40 @@
         apiPost({ action: 'markRead', id: msg.id });
       }
 
+      // 1. Tạo dòng Cc và danh sách tệp đính kèm ngay trước khi gán innerHTML
+      const ccLine = msg.ccEmail
+        ? `<div><strong>Cc:</strong> ${escapeHtml(msg.ccEmail)}</div>`
+        : '';
+    
+      const attList = Array.isArray(msg.attachments) ? msg.attachments : [];
+      const attHtml = attList.length
+        ? `<div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border)">
+             <div style="font-size:13px;font-weight:600;margin-bottom:6px">Tệp đính kèm (${attList.length})</div>
+             <ul style="margin:0;padding-left:18px;font-size:13px">
+               ${attList.map(a => `<li><a href="${escapeHtml(a.url)}" target="_blank" rel="noopener">${escapeHtml(a.name)}</a></li>`).join('')}
+             </ul>
+           </div>`
+        : '';
+    
+      // 2. Chèn ${ccLine} vào .meta và ${attHtml} vào cuối .card
+      document.getElementById('readerPane').innerHTML = `
+        <div class="card">
+          <div class="toolbar">
+            <button class="secondary" id="replyBtn">Trả lời</button>
+            <button class="danger" id="delBtn">Xóa thư</button>
+          </div>
+          <h3 style="margin:0">${escapeHtml(msg.subject)}</h3>
+          <div class="meta">
+            <div><strong>Từ:</strong> ${escapeHtml(msg.fromEmail)}</div>
+            <div><strong>Đến:</strong> ${escapeHtml(msg.toEmail)}</div>
+            ${ccLine}
+            <div><strong>Thời gian:</strong> ${escapeHtml(formatTime(msg.createdAt))}</div>
+          </div>
+          <div class="body-text">${escapeHtml(msg.body)}</div>
+          ${attHtml}
+        </div>
+      `;
+      
       document.getElementById('readerPane').innerHTML = `
         <div class="card">
           <div class="toolbar">
