@@ -58,7 +58,7 @@
     .nav-btn:hover { background: #f1f5f9; }
     .nav-btn.active { background: #e6f0fa; color: var(--primary); font-weight: 600; }
 
-    .msg-list { background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; }
+    .msg-list-wrap { background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; }
     .msg-item {
       padding: 12px 14px; border-bottom: 1px solid var(--border); cursor: pointer;
     }
@@ -82,8 +82,27 @@
       .app { height: auto; min-height: 100vh; }
       .sidebar { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); }
       .nav-btn { width: auto; white-space: nowrap; }
-      .msg-list { max-height: 260px; border-right: none; border-bottom: 1px solid var(--border); }
+      .msg-list-wrap { max-height: 260px; border-right: none; border-bottom: 1px solid var(--border); }
     }
+
+    .search-box {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .search-box input {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    background: #fff;
+    color: var(--text);
+  }
+    
   </style>
 </head>
 <body>
@@ -126,8 +145,13 @@
         <button class="nav-btn" data-tab="changePass">Đổi mật khẩu</button>
       </aside>
 
-      <section id="msgList" class="msg-list">
-        <div class="empty">Đang tải...</div>
+      <section class="msg-list-wrap">
+        <div class="search-box">
+          <input type="search" id="searchInput" placeholder="Tìm theo tiêu đề, email, nội dung..." />
+        </div>
+        <div id="msgList">
+          <div class="empty">Đang tải...</div>
+        </div>
       </section>
 
       <section id="readerPane" class="reader">
@@ -147,7 +171,8 @@
       sent: [],
       users: [],
       selectedId: null,
-      composing: false
+      composing: false,
+      searchQuery: ''
     };
 
     async function sha256Hex(str) {
@@ -258,34 +283,47 @@
     }
 
     function renderList() {
-      const listEl = document.getElementById('msgList');
-      const items = state.tab === 'inbox' ? state.inbox : state.sent;
+  const listEl = document.getElementById('msgList');
+  const baseItems = state.tab === 'inbox' ? state.inbox : state.sent;
+  const q = String(state.searchQuery || '').trim().toLowerCase();
 
-      if (!items.length) {
-        listEl.innerHTML = `<div class="empty">${state.tab === 'inbox' ? 'Hộp thư đến trống' : 'Chưa gửi thư nào'}</div>`;
-        return;
-      }
+  const items = q
+    ? baseItems.filter(m =>
+        String(m.subject || '').toLowerCase().includes(q) ||
+        String(m.body || '').toLowerCase().includes(q) ||
+        String(m.fromEmail || '').toLowerCase().includes(q) ||
+        String(m.toEmail || '').toLowerCase().includes(q)
+      )
+    : baseItems;
 
-      listEl.innerHTML = items.map(m => {
-        const isUnread = state.tab === 'inbox' && m.status === 'unread';
-        const isActive = !state.composing && state.selectedId === m.id;
-        const peer = state.tab === 'inbox' ? `Từ: ${m.fromEmail}` : `Đến: ${m.toEmail}`;
-        return `
-          <div class="msg-item ${isUnread ? 'unread' : ''} ${isActive ? 'active' : ''}" data-id="${escapeHtml(m.id)}">
-            <div class="msg-top">
-              <span>${escapeHtml(peer)}</span>
-              <span>${escapeHtml(formatTime(m.createdAt))}</span>
-            </div>
-            <div class="msg-sub">${escapeHtml(m.subject)}</div>
-            <div class="msg-snippet">${escapeHtml(m.body)}</div>
-          </div>
-        `;
-      }).join('');
+  if (!items.length) {
+    const emptyText = q
+      ? 'Không tìm thấy thư khớp từ khóa.'
+      : (state.tab === 'inbox' ? 'Hộp thư đến trống' : 'Chưa gửi thư nào');
+    listEl.innerHTML = `<div class="empty">${escapeHtml(emptyText)}</div>`;
+    return;
+  }
 
-      listEl.querySelectorAll('.msg-item').forEach(el => {
-        el.addEventListener('click', () => openMessage(el.dataset.id));
-      });
-    }
+  listEl.innerHTML = items.map(m => {
+    const isUnread = state.tab === 'inbox' && m.status === 'unread';
+    const isActive = !state.composing && state.selectedId === m.id;
+    const peer = state.tab === 'inbox' ? `Từ: ${m.fromEmail}` : `Đến: ${m.toEmail}`;
+    return `
+      <div class="msg-item ${isUnread ? 'unread' : ''} ${isActive ? 'active' : ''}" data-id="${escapeHtml(m.id)}">
+        <div class="msg-top">
+          <span>${escapeHtml(peer)}</span>
+          <span>${escapeHtml(formatTime(m.createdAt))}</span>
+        </div>
+        <div class="msg-sub">${escapeHtml(m.subject)}</div>
+        <div class="msg-snippet">${escapeHtml(m.body)}</div>
+      </div>
+    `;
+  }).join('');
+
+  listEl.querySelectorAll('.msg-item').forEach(el => {
+    el.addEventListener('click', () => openMessage(el.dataset.id));
+  });
+}
 
     async function openMessage(id) {
       state.composing = false;
@@ -589,6 +627,15 @@
 
     loadSession();
     if (state.user && state.token) showApp();
+
+    const searchInputEl = document.getElementById('searchInput');
+    if (searchInputEl) {
+      searchInputEl.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderList();
+      });
+    }
+    
   </script>
 </body>
 </html>
