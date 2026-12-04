@@ -58,14 +58,36 @@
     .nav-btn:hover { background: #f1f5f9; }
     .nav-btn.active { background: #e6f0fa; color: var(--primary); font-weight: 600; }
 
-    .msg-list-wrap { background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; }
+    .msg-list-wrap {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+    }
+    .search-box {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      background: #fff;
+      color: var(--text);
+    }
+
     .msg-item {
       padding: 12px 14px; border-bottom: 1px solid var(--border); cursor: pointer;
     }
     .msg-item:hover { background: #f8fafc; }
     .msg-item.active { background: #eef5fc; }
     .msg-item.unread .msg-sub { font-weight: 700; }
-    .msg-top { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .msg-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
     .msg-sub { font-size: 14px; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .msg-snippet { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -73,36 +95,18 @@
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
     .err { color: var(--danger); font-size: 13px; margin-top: 8px; }
     .empty { color: var(--muted); font-size: 14px; padding: 24px; text-align: center; }
-    .meta { font-size: 13px; color: var(--muted); margin: 8px 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .meta { font-size: 13px; color: var(--muted); margin: 8px 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); line-height: 1.5; }
     .body-text { white-space: pre-wrap; line-height: 1.55; font-size: 14px; }
     .toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
 
     @media (max-width: 820px) {
       .main { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; height: auto; }
       .app { height: auto; min-height: 100vh; }
       .sidebar { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); }
       .nav-btn { width: auto; white-space: nowrap; }
-      .msg-list-wrap { max-height: 260px; border-right: none; border-bottom: 1px solid var(--border); }
+      .msg-list-wrap { max-height: 280px; border-right: none; border-bottom: 1px solid var(--border); }
     }
-
-    .search-box {
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
-    position: sticky;
-    top: 0;
-    z-index: 2;
-  }
-  .search-box input {
-    width: 100%;
-    padding: 7px 10px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    font-size: 13px;
-    background: #fff;
-    color: var(--text);
-  }
-    
   </style>
 </head>
 <body>
@@ -146,8 +150,8 @@
       </aside>
 
       <section class="msg-list-wrap">
-        <div class="search-box">
-          <input type="search" id="searchInput" placeholder="Tìm theo tiêu đề, email, nội dung..." />
+        <div class="search-box" id="searchBox">
+          <input type="search" id="searchInput" placeholder="Tìm tiêu đề, email, Cc, nội dung..." />
         </div>
         <div id="msgList">
           <div class="empty">Đang tải...</div>
@@ -161,7 +165,8 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbwXq46vqO49JyMChYWuK0Gq353HIwKS4hKof35aViIZfdEkbiL63-For8EDuXkrtCDInQ/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzF95ALjCpu8TAfDu0VuH2YuHmCSwV3n_FIL02u6v2Yl3nB65ubmD-LXPS5sfQvhmJL5g/exec';
+    const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB mỗi tệp
 
     const state = {
       user: null,
@@ -227,6 +232,24 @@
       return data;
     }
 
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || '');
+          const base64 = result.includes(',') ? result.split(',')[1] : result;
+          resolve({
+            name: file.name,
+            mimeType: file.type || 'application/octet-stream',
+            size: file.size,
+            base64
+          });
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
     function escapeHtml(s) {
       return String(s || '')
         .replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -283,47 +306,49 @@
     }
 
     function renderList() {
-  const listEl = document.getElementById('msgList');
-  const baseItems = state.tab === 'inbox' ? state.inbox : state.sent;
-  const q = String(state.searchQuery || '').trim().toLowerCase();
+      const listEl = document.getElementById('msgList');
+      const baseItems = state.tab === 'inbox' ? state.inbox : state.sent;
+      const q = String(state.searchQuery || '').trim().toLowerCase();
 
-  const items = q
-    ? baseItems.filter(m =>
-        String(m.subject || '').toLowerCase().includes(q) ||
-        String(m.body || '').toLowerCase().includes(q) ||
-        String(m.fromEmail || '').toLowerCase().includes(q) ||
-        String(m.toEmail || '').toLowerCase().includes(q)
-      )
-    : baseItems;
+      const items = q
+        ? baseItems.filter(m =>
+            String(m.subject || '').toLowerCase().includes(q) ||
+            String(m.body || '').toLowerCase().includes(q) ||
+            String(m.fromEmail || '').toLowerCase().includes(q) ||
+            String(m.toEmail || '').toLowerCase().includes(q) ||
+            String(m.ccEmail || '').toLowerCase().includes(q)
+          )
+        : baseItems;
 
-  if (!items.length) {
-    const emptyText = q
-      ? 'Không tìm thấy thư khớp từ khóa.'
-      : (state.tab === 'inbox' ? 'Hộp thư đến trống' : 'Chưa gửi thư nào');
-    listEl.innerHTML = `<div class="empty">${escapeHtml(emptyText)}</div>`;
-    return;
-  }
+      if (!items.length) {
+        const emptyText = q
+          ? 'Không tìm thấy thư khớp từ khóa.'
+          : (state.tab === 'inbox' ? 'Hộp thư đến trống' : 'Chưa gửi thư nào');
+        listEl.innerHTML = `<div class="empty">${escapeHtml(emptyText)}</div>`;
+        return;
+      }
 
-  listEl.innerHTML = items.map(m => {
-    const isUnread = state.tab === 'inbox' && m.status === 'unread';
-    const isActive = !state.composing && state.selectedId === m.id;
-    const peer = state.tab === 'inbox' ? `Từ: ${m.fromEmail}` : `Đến: ${m.toEmail}`;
-    return `
-      <div class="msg-item ${isUnread ? 'unread' : ''} ${isActive ? 'active' : ''}" data-id="${escapeHtml(m.id)}">
-        <div class="msg-top">
-          <span>${escapeHtml(peer)}</span>
-          <span>${escapeHtml(formatTime(m.createdAt))}</span>
-        </div>
-        <div class="msg-sub">${escapeHtml(m.subject)}</div>
-        <div class="msg-snippet">${escapeHtml(m.body)}</div>
-      </div>
-    `;
-  }).join('');
+      listEl.innerHTML = items.map(m => {
+        const isUnread = state.tab === 'inbox' && m.status === 'unread';
+        const isActive = !state.composing && state.selectedId === m.id;
+        const peer = state.tab === 'inbox' ? `Từ: ${m.fromEmail}` : `Đến: ${m.toEmail}`;
+        const hasAtt = Array.isArray(m.attachments) && m.attachments.length > 0 ? ' [Đính kèm]' : '';
+        return `
+          <div class="msg-item ${isUnread ? 'unread' : ''} ${isActive ? 'active' : ''}" data-id="${escapeHtml(m.id)}">
+            <div class="msg-top">
+              <span>${escapeHtml(peer)}</span>
+              <span>${escapeHtml(formatTime(m.createdAt))}</span>
+            </div>
+            <div class="msg-sub">${escapeHtml(m.subject)}${escapeHtml(hasAtt)}</div>
+            <div class="msg-snippet">${escapeHtml(m.body)}</div>
+          </div>
+        `;
+      }).join('');
 
-  listEl.querySelectorAll('.msg-item').forEach(el => {
-    el.addEventListener('click', () => openMessage(el.dataset.id));
-  });
-}
+      listEl.querySelectorAll('.msg-item').forEach(el => {
+        el.addEventListener('click', () => openMessage(el.dataset.id));
+      });
+    }
 
     async function openMessage(id) {
       state.composing = false;
@@ -341,22 +366,20 @@
         apiPost({ action: 'markRead', id: msg.id });
       }
 
-      // 1. Tạo dòng Cc và danh sách tệp đính kèm ngay trước khi gán innerHTML
       const ccLine = msg.ccEmail
         ? `<div><strong>Cc:</strong> ${escapeHtml(msg.ccEmail)}</div>`
         : '';
-    
+
       const attList = Array.isArray(msg.attachments) ? msg.attachments : [];
       const attHtml = attList.length
         ? `<div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border)">
              <div style="font-size:13px;font-weight:600;margin-bottom:6px">Tệp đính kèm (${attList.length})</div>
-             <ul style="margin:0;padding-left:18px;font-size:13px">
+             <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.6">
                ${attList.map(a => `<li><a href="${escapeHtml(a.url)}" target="_blank" rel="noopener">${escapeHtml(a.name)}</a></li>`).join('')}
              </ul>
            </div>`
         : '';
-    
-      // 2. Chèn ${ccLine} vào .meta và ${attHtml} vào cuối .card
+
       document.getElementById('readerPane').innerHTML = `
         <div class="card">
           <div class="toolbar">
@@ -366,7 +389,7 @@
           <h3 style="margin:0">${escapeHtml(msg.subject)}</h3>
           <div class="meta">
             <div><strong>Từ:</strong> ${escapeHtml(msg.fromEmail)}</div>
-            <div><strong>Đến:</strong> ${escapeHtml(msg.toEmail)}</div>
+            <div><strong>Đến (To):</strong> ${escapeHtml(msg.toEmail)}</div>
             ${ccLine}
             <div><strong>Thời gian:</strong> ${escapeHtml(formatTime(msg.createdAt))}</div>
           </div>
@@ -374,27 +397,11 @@
           ${attHtml}
         </div>
       `;
-      
-      document.getElementById('readerPane').innerHTML = `
-        <div class="card">
-          <div class="toolbar">
-            <button class="secondary" id="replyBtn">Trả lời</button>
-            <button class="danger" id="delBtn">Xóa thư</button>
-          </div>
-          <h3 style="margin:0">${escapeHtml(msg.subject)}</h3>
-          <div class="meta">
-            <div><strong>Từ:</strong> ${escapeHtml(msg.fromEmail)}</div>
-            <div><strong>Đến:</strong> ${escapeHtml(msg.toEmail)}</div>
-            <div><strong>Thời gian:</strong> ${escapeHtml(formatTime(msg.createdAt))}</div>
-          </div>
-          <div class="body-text">${escapeHtml(msg.body)}</div>
-        </div>
-      `;
 
       document.getElementById('replyBtn').addEventListener('click', () => {
         const targetAddr = state.tab === 'inbox' ? msg.fromEmail : msg.toEmail;
         const replySub = msg.subject.startsWith('Re: ') ? msg.subject : `Re: ${msg.subject}`;
-        renderCompose(targetAddr, replySub, `\n\n--- Thư trước (${formatTime(msg.createdAt)}) ---\n${msg.body}`);
+        renderCompose(targetAddr, replySub, `\n\n--- Thư trước (${formatTime(msg.createdAt)}) ---\n${msg.body}`, '');
       });
 
       document.getElementById('delBtn').addEventListener('click', async () => {
@@ -407,7 +414,7 @@
       });
     }
 
-    function renderCompose(toDefault = '', subjectDefault = '', bodyDefault = '') {
+    function renderCompose(toDefault = '', subjectDefault = '', bodyDefault = '', ccDefault = '') {
       state.composing = true;
       state.selectedId = null;
       renderList();
@@ -422,9 +429,13 @@
           <h3 style="margin:0 0 14px">Soạn thư mới</h3>
           <form id="composeForm">
             <div class="field">
-              <label>Người nhận (chọn danh sách hoặc nhập email)</label>
-              <input list="userList" id="toInput" value="${escapeHtml(toDefault)}" required placeholder="nhansu@noibo.local" />
+              <label>Đến (To - nhiều email cách nhau bởi dấu phẩy)</label>
+              <input list="userList" id="toInput" value="${escapeHtml(toDefault)}" required placeholder="a@noibo.local, b@noibo.local" />
               <datalist id="userList">${optionsHtml}</datalist>
+            </div>
+            <div class="field">
+              <label>Cc (tùy chọn - nhiều email cách nhau bởi dấu phẩy)</label>
+              <input list="userList" id="ccInput" value="${escapeHtml(ccDefault)}" placeholder="quanly@noibo.local, c@noibo.local" />
             </div>
             <div class="field">
               <label>Tiêu đề</label>
@@ -433,6 +444,11 @@
             <div class="field">
               <label>Nội dung</label>
               <textarea id="bodyInput" required placeholder="Nhập nội dung thư...">${escapeHtml(bodyDefault)}</textarea>
+            </div>
+            <div class="field">
+              <label>Tệp đính kèm (tối đa 4 MB / tệp)</label>
+              <input type="file" id="attInput" multiple />
+              <div class="hint">Tệp sẽ được tải lên thư mục Google Drive cấu hình sẵn.</div>
             </div>
             <div style="display:flex;gap:8px">
               <button type="submit" id="sendSubmitBtn">Gửi thư</button>
@@ -456,30 +472,52 @@
         btn.disabled = true;
         btn.textContent = 'Đang gửi...';
 
-        const toEmail = document.getElementById('toInput').value.trim().toLowerCase();
-        const subject = document.getElementById('subInput').value.trim();
-        const body = document.getElementById('bodyInput').value.trim();
+        try {
+          const fileInput = document.getElementById('attInput');
+          const selectedFiles = Array.from((fileInput && fileInput.files) || []);
 
-        const res = await apiPost({
-          action: 'send',
-          toEmail,
-          subject,
-          body
-        });
+          for (const f of selectedFiles) {
+            if (f.size > MAX_FILE_BYTES) {
+              errEl.textContent = `Tệp "${f.name}" vượt quá giới hạn 4 MB`;
+              btn.disabled = false;
+              btn.textContent = 'Gửi thư';
+              return;
+            }
+          }
 
-        btn.disabled = false;
-        btn.textContent = 'Gửi thư';
+          const attachments = await Promise.all(selectedFiles.map(readFileAsBase64));
+          const toEmail = document.getElementById('toInput').value.trim();
+          const ccEmail = document.getElementById('ccInput').value.trim();
+          const subject = document.getElementById('subInput').value.trim();
+          const body = document.getElementById('bodyInput').value.trim();
 
-        if (!res.ok) {
-          errEl.textContent = res.error || 'Gửi thư thất bại';
-          return;
+          const res = await apiPost({
+            action: 'send',
+            toEmail,
+            ccEmail,
+            subject,
+            body,
+            attachments
+          });
+
+          btn.disabled = false;
+          btn.textContent = 'Gửi thư';
+
+          if (!res.ok) {
+            errEl.textContent = res.error || 'Gửi thư thất bại';
+            return;
+          }
+
+          state.composing = false;
+          state.tab = 'sent';
+          document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'sent'));
+          document.getElementById('readerPane').innerHTML = '<div class="empty">Đã gửi thư thành công.</div>';
+          await loadMailbox();
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = 'Gửi thư';
+          errEl.textContent = err.message || 'Lỗi khi xử lý tệp hoặc gửi thư';
         }
-
-        state.composing = false;
-        state.tab = 'sent';
-        document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'sent'));
-        document.getElementById('readerPane').innerHTML = '<div class="empty">Đã gửi thư thành công.</div>';
-        await loadMailbox();
       });
     }
 
@@ -638,6 +676,11 @@
     document.getElementById('refreshBtn').addEventListener('click', loadMailbox);
     document.getElementById('composeBtn').addEventListener('click', () => renderCompose());
 
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderList();
+    });
+
     document.querySelectorAll('.nav-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         state.tab = btn.dataset.tab;
@@ -661,15 +704,6 @@
 
     loadSession();
     if (state.user && state.token) showApp();
-
-    const searchInputEl = document.getElementById('searchInput');
-    if (searchInputEl) {
-      searchInputEl.addEventListener('input', (e) => {
-        state.searchQuery = e.target.value;
-        renderList();
-      });
-    }
-    
   </script>
 </body>
 </html>
