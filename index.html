@@ -157,7 +157,7 @@
           <div class="empty">Đang tải...</div>
         </div>
       </section>
-
+      
       <div id="statusBanner" style="display:none;margin-bottom:10px"></div>
       
       <section id="readerPane" class="reader">
@@ -543,6 +543,52 @@
         }
       });
 
+    //   document.getElementById('composeForm').addEventListener('submit', async (e) => {
+    //     e.preventDefault();
+    //     const btn = document.getElementById('sendMailBtn');
+    //     const msgEl = document.getElementById('composeMsg');
+    //     msgEl.style.color = '#b91c1c';
+    //     msgEl.textContent = 'Đang gửi thư...';
+    //     btn.disabled = true;
+
+    //     try {
+    //       const filesInput = document.getElementById('compFiles');
+    //       const newAttachments = await readFilesAsBase64(filesInput.files);
+
+    //       const res = await apiPost({
+    //         action: 'send',
+    //         to: document.getElementById('compTo').value,
+    //         cc: document.getElementById('compCc').value,
+    //         subject: document.getElementById('compSubject').value,
+    //         body: document.getElementById('compBody').value,
+    //         forwardedAttachments: forwardedFiles,
+    //         attachments: newAttachments
+    //       });
+
+    //       btn.disabled = false;
+    //       if (!res.ok) {
+    //         msgEl.textContent = res.error || 'Gửi thư thất bại';
+    //         showStatus(res.error || 'Gửi thư thất bại', true);
+    //         return;
+    //       }
+
+    //       // --- BẮT ĐẦU NHÁNH GỬI THÀNH CÔNG ---
+    //       state.composing = false;
+    //       readerPane.innerHTML = '';
+    //       await loadMessages();
+    //       showStatus('Đã gửi thư thành công.');
+    //       // --- KẾT THÚC NHÁNH GỬI THÀNH CÔNG ---
+
+    //       state.composing = false;
+    //       readerPane.innerHTML = '';
+    //       await loadMessages();
+    //     } catch (err) {
+    //       btn.disabled = false;
+    //       msgEl.textContent = err.message || 'Lỗi khi đọc tệp đính kèm';
+    //     }
+    //   });
+    // }
+
       document.getElementById('composeForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = document.getElementById('sendMailBtn');
@@ -567,8 +613,9 @@
 
           btn.disabled = false;
           if (!res.ok) {
-            msgEl.textContent = res.error || 'Gửi thư thất bại';
-            showStatus(res.error || 'Gửi thư thất bại', true);
+            const errText = res.error || 'Gửi thư thất bại';
+            msgEl.textContent = errText;
+            showStatus(errText, true);
             return;
           }
 
@@ -576,16 +623,14 @@
           readerPane.innerHTML = '';
           await loadMessages();
           showStatus('Đã gửi thư thành công.');
-
-          state.composing = false;
-          readerPane.innerHTML = '';
-          await loadMessages();
         } catch (err) {
+          const errText = err.message || 'Lỗi khi đọc tệp đính kèm';
           btn.disabled = false;
-          msgEl.textContent = err.message || 'Lỗi khi đọc tệp đính kèm';
+          msgEl.textContent = errText;
+          showStatus(errText, true);
         }
       });
-    }
+      
     
     //Second version function renderCompose(toDefault = '', subjectDefault = '', bodyDefault = '', ccDefault = '') {
     //   state.composing = true;
