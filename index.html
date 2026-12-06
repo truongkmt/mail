@@ -420,7 +420,144 @@
       });
     }
 
-    // function renderCompose(toDefault = '', subjectDefault = '', bodyDefault = '', ccDefault = '') {
+    function renderCompose(toOrObj = '', subjectArg = '', bodyArg = '', ccArg = '') {
+      const isObj = toOrObj && typeof toOrObj === 'object' && !Array.isArray(toOrObj);
+      const prefill = isObj
+        ? toOrObj
+        : {
+            to: toOrObj || '',
+            subject: subjectArg || '',
+            body: bodyArg || '',
+            cc: ccArg || '',
+            forwardedAttachments: []
+          };
+
+      state.composing = true;
+      state.selectedId = null;
+      const forwardedFiles = Array.isArray(prefill.forwardedAttachments)
+        ? prefill.forwardedAttachments.slice()
+        : [];
+
+      const subjStr = String(prefill.subject || '');
+      const composeTitle = /^fwd:/i.test(subjStr)
+        ? 'Chuyển tiếp thư'
+        : /^re:/i.test(subjStr)
+          ? 'Trả lời thư'
+          : 'Soạn thư mới';
+
+      const readerPane = document.getElementById('readerPane');
+      readerPane.innerHTML = `
+        <div class="card">
+          <h3 style="margin:0 0 14px">${composeTitle}</h3>
+          <form id="composeForm">
+            <div class="field">
+              <label>Đến (To - phân cách bằng dấu phẩy)</label>
+              <input type="text" id="compTo" required placeholder="nguoinhan@mhln.com" value="${escapeHtml(prefill.to || '')}" />
+            </div>
+            <div class="field">
+              <label>Đồng gửi (Cc - tùy chọn)</label>
+              <input type="text" id="compCc" placeholder="donggui@mhln.com" value="${escapeHtml(prefill.cc || '')}" />
+            </div>
+            <div class="field">
+              <label>Tiêu đề</label>
+              <input type="text" id="compSubject" required placeholder="Nhập tiêu đề thư" value="${escapeHtml(prefill.subject || '')}" />
+            </div>
+            <div class="field">
+              <label>Nội dung</label>
+              <textarea id="compBody" rows="10" placeholder="Nhập nội dung thư...">${escapeHtml(prefill.body || '')}</textarea>
+            </div>
+            <div id="forwardedFilesWrap" class="field" style="${forwardedFiles.length ? '' : 'display:none'}">
+              <label>Tệp đính kèm chuyển tiếp từ thư gốc</label>
+              <div id="forwardedFilesList" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"></div>
+            </div>
+            <div class="field">
+              <label>Đính kèm thêm tệp mới (tùy chọn)</label>
+              <input type="file" id="compFiles" multiple />
+            </div>
+            <div style="display:flex;gap:8px">
+              <button type="submit" id="sendMailBtn">Gửi thư</button>
+              <button type="button" class="secondary" id="cancelComposeBtn">Hủy</button>
+            </div>
+            <div id="composeMsg" class="err"></div>
+          </form>
+        </div>
+      `;
+
+      function renderForwardedList() {
+        const wrap = document.getElementById('forwardedFilesWrap');
+        const listEl = document.getElementById('forwardedFilesList');
+        if (!wrap || !listEl) return;
+
+        if (!forwardedFiles.length) {
+          wrap.style.display = 'none';
+          listEl.innerHTML = '';
+          return;
+        }
+        wrap.style.display = 'block';
+        listEl.innerHTML = forwardedFiles.map((f, idx) => `
+          <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#f8fafc">
+            ${escapeHtml(f.name || 'attachment')}
+            <button type="button" class="secondary remove-fwd-file" data-idx="${idx}" style="padding:0 6px;font-size:11px">×</button>
+          </span>
+        `).join('');
+
+        listEl.querySelectorAll('.remove-fwd-file').forEach(btn => {
+          btn.addEventListener('click', () => {
+            forwardedFiles.splice(Number(btn.dataset.idx), 1);
+            renderForwardedList();
+          });
+        });
+      }
+
+      renderForwardedList();
+
+      document.getElementById('cancelComposeBtn').addEventListener('click', () => {
+        state.composing = false;
+        readerPane.innerHTML = '';
+        if (typeof renderMessageList === 'function') {
+          renderMessageList();
+        }
+      });
+
+      document.getElementById('composeForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('sendMailBtn');
+        const msgEl = document.getElementById('composeMsg');
+        msgEl.style.color = '#b91c1c';
+        msgEl.textContent = 'Đang gửi thư...';
+        btn.disabled = true;
+
+        try {
+          const filesInput = document.getElementById('compFiles');
+          const newAttachments = await readFilesAsBase64(filesInput.files);
+
+          const res = await apiPost({
+            action: 'send',
+            to: document.getElementById('compTo').value,
+            cc: document.getElementById('compCc').value,
+            subject: document.getElementById('compSubject').value,
+            body: document.getElementById('compBody').value,
+            forwardedAttachments: forwardedFiles,
+            attachments: newAttachments
+          });
+
+          btn.disabled = false;
+          if (!res.ok) {
+            msgEl.textContent = res.error || 'Gửi thư thất bại';
+            return;
+          }
+
+          state.composing = false;
+          readerPane.innerHTML = '';
+          await loadMessages();
+        } catch (err) {
+          btn.disabled = false;
+          msgEl.textContent = err.message || 'Lỗi khi đọc tệp đính kèm';
+        }
+      });
+    }
+    
+    //Second version function renderCompose(toDefault = '', subjectDefault = '', bodyDefault = '', ccDefault = '') {
     //   state.composing = true;
     //   state.selectedId = null;
     //   renderList();
@@ -527,131 +664,131 @@
     //   });
     // }
 
-    function renderCompose(toOrObj = '', subjectArg = '', bodyArg = '', ccArg = '') {
-      // Chuẩn hóa tham số: nếu truyền object (từ Forward) hoặc truyền rời (từ Reply / Soạn mới)
-      const isObj = toOrObj && typeof toOrObj === 'object' && !Array.isArray(toOrObj);
-      const prefill = isObj
-        ? toOrObj
-        : {
-            to: toOrObj || '',
-            subject: subjectArg || '',
-            body: bodyArg || '',
-            cc: ccArg || '',
-            forwardedAttachments: []
-          };
+    // function renderCompose(toOrObj = '', subjectArg = '', bodyArg = '', ccArg = '') {
+    //   // Chuẩn hóa tham số: nếu truyền object (từ Forward) hoặc truyền rời (từ Reply / Soạn mới)
+    //   const isObj = toOrObj && typeof toOrObj === 'object' && !Array.isArray(toOrObj);
+    //   const prefill = isObj
+    //     ? toOrObj
+    //     : {
+    //         to: toOrObj || '',
+    //         subject: subjectArg || '',
+    //         body: bodyArg || '',
+    //         cc: ccArg || '',
+    //         forwardedAttachments: []
+    //       };
 
-      state.composing = true;
-      state.selectedId = null;
-      const forwardedFiles = Array.isArray(prefill.forwardedAttachments)
-        ? prefill.forwardedAttachments.slice()
-        : [];
+    //   state.composing = true;
+    //   state.selectedId = null;
+    //   const forwardedFiles = Array.isArray(prefill.forwardedAttachments)
+    //     ? prefill.forwardedAttachments.slice()
+    //     : [];
 
-      document.getElementById('readerPane').innerHTML = `
-        <div class="card">
-          <h3 style="margin:0 0 14px">${prefill.subject ? 'Chuyển tiếp / Soạn thư' : 'Soạn thư mới'}</h3>
-          <form id="composeForm">
-            <div class="field">
-              <label>Đến (To - phân cách bằng dấu phẩy)</label>
-              <input type="text" id="compTo" required placeholder="nguoinhan@mhln.com" value="${escapeHtml(prefill.to || '')}" />
-            </div>
-            <div class="field">
-              <label>Đồng gửi (Cc - tùy chọn)</label>
-              <input type="text" id="compCc" placeholder="donggui@mhln.com" value="${escapeHtml(prefill.cc || '')}" />
-            </div>
-            <div class="field">
-              <label>Tiêu đề</label>
-              <input type="text" id="compSubject" required placeholder="Nhập tiêu đề thư" value="${escapeHtml(prefill.subject || '')}" />
-            </div>
-            <div class="field">
-              <label>Nội dung</label>
-              <textarea id="compBody" rows="10" placeholder="Nhập nội dung thư...">${escapeHtml(prefill.body || '')}</textarea>
-            </div>
-            <div id="forwardedFilesWrap" class="field" style="${forwardedFiles.length ? '' : 'display:none'}">
-              <label>Tệp đính kèm chuyển tiếp từ thư gốc</label>
-              <div id="forwardedFilesList" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"></div>
-            </div>
-            <div class="field">
-              <label>Đính kèm thêm tệp mới (tùy chọn)</label>
-              <input type="file" id="compFiles" multiple />
-            </div>
-            <div style="display:flex;gap:8px">
-              <button type="submit" id="sendMailBtn">Gửi thư</button>
-              <button type="button" class="secondary" id="cancelComposeBtn">Hủy</button>
-            </div>
-            <div id="composeMsg" class="err"></div>
-          </form>
-        </div>
-      `;
+    //   document.getElementById('readerPane').innerHTML = `
+    //     <div class="card">
+    //       <h3 style="margin:0 0 14px">${prefill.subject ? 'Chuyển tiếp / Soạn thư' : 'Soạn thư mới'}</h3>
+    //       <form id="composeForm">
+    //         <div class="field">
+    //           <label>Đến (To - phân cách bằng dấu phẩy)</label>
+    //           <input type="text" id="compTo" required placeholder="nguoinhan@mhln.com" value="${escapeHtml(prefill.to || '')}" />
+    //         </div>
+    //         <div class="field">
+    //           <label>Đồng gửi (Cc - tùy chọn)</label>
+    //           <input type="text" id="compCc" placeholder="donggui@mhln.com" value="${escapeHtml(prefill.cc || '')}" />
+    //         </div>
+    //         <div class="field">
+    //           <label>Tiêu đề</label>
+    //           <input type="text" id="compSubject" required placeholder="Nhập tiêu đề thư" value="${escapeHtml(prefill.subject || '')}" />
+    //         </div>
+    //         <div class="field">
+    //           <label>Nội dung</label>
+    //           <textarea id="compBody" rows="10" placeholder="Nhập nội dung thư...">${escapeHtml(prefill.body || '')}</textarea>
+    //         </div>
+    //         <div id="forwardedFilesWrap" class="field" style="${forwardedFiles.length ? '' : 'display:none'}">
+    //           <label>Tệp đính kèm chuyển tiếp từ thư gốc</label>
+    //           <div id="forwardedFilesList" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"></div>
+    //         </div>
+    //         <div class="field">
+    //           <label>Đính kèm thêm tệp mới (tùy chọn)</label>
+    //           <input type="file" id="compFiles" multiple />
+    //         </div>
+    //         <div style="display:flex;gap:8px">
+    //           <button type="submit" id="sendMailBtn">Gửi thư</button>
+    //           <button type="button" class="secondary" id="cancelComposeBtn">Hủy</button>
+    //         </div>
+    //         <div id="composeMsg" class="err"></div>
+    //       </form>
+    //     </div>
+    //   `;
 
-      function renderForwardedList() {
-        const wrap = document.getElementById('forwardedFilesWrap');
-        const listEl = document.getElementById('forwardedFilesList');
-        if (!forwardedFiles.length) {
-          wrap.style.display = 'none';
-          listEl.innerHTML = '';
-          return;
-        }
-        wrap.style.display = 'block';
-        listEl.innerHTML = forwardedFiles.map((f, idx) => `
-          <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#f8fafc">
-            ${escapeHtml(f.name)}
-            <button type="button" class="secondary remove-fwd-file" data-idx="${idx}" style="padding:0 6px;font-size:11px">×</button>
-          </span>
-        `).join('');
+    //   function renderForwardedList() {
+    //     const wrap = document.getElementById('forwardedFilesWrap');
+    //     const listEl = document.getElementById('forwardedFilesList');
+    //     if (!forwardedFiles.length) {
+    //       wrap.style.display = 'none';
+    //       listEl.innerHTML = '';
+    //       return;
+    //     }
+    //     wrap.style.display = 'block';
+    //     listEl.innerHTML = forwardedFiles.map((f, idx) => `
+    //       <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#f8fafc">
+    //         ${escapeHtml(f.name)}
+    //         <button type="button" class="secondary remove-fwd-file" data-idx="${idx}" style="padding:0 6px;font-size:11px">×</button>
+    //       </span>
+    //     `).join('');
 
-        listEl.querySelectorAll('.remove-fwd-file').forEach(btn => {
-          btn.addEventListener('click', () => {
-            forwardedFiles.splice(Number(btn.dataset.idx), 1);
-            renderForwardedList();
-          });
-        });
-      }
+    //     listEl.querySelectorAll('.remove-fwd-file').forEach(btn => {
+    //       btn.addEventListener('click', () => {
+    //         forwardedFiles.splice(Number(btn.dataset.idx), 1);
+    //         renderForwardedList();
+    //       });
+    //     });
+    //   }
 
-      renderForwardedList();
+    //   renderForwardedList();
 
-      document.getElementById('cancelComposeBtn').addEventListener('click', () => {
-        state.composing = false;
-        renderMessageList();
-      });
+    //   document.getElementById('cancelComposeBtn').addEventListener('click', () => {
+    //     state.composing = false;
+    //     renderMessageList();
+    //   });
 
-      document.getElementById('composeForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const btn = document.getElementById('sendMailBtn');
-        const msgEl = document.getElementById('composeMsg');
-        msgEl.style.color = '#b91c1c';
-        msgEl.textContent = 'Đang gửi thư...';
-        btn.disabled = true;
+    //   document.getElementById('composeForm').addEventListener('submit', async (e) => {
+    //     e.preventDefault();
+    //     const btn = document.getElementById('sendMailBtn');
+    //     const msgEl = document.getElementById('composeMsg');
+    //     msgEl.style.color = '#b91c1c';
+    //     msgEl.textContent = 'Đang gửi thư...';
+    //     btn.disabled = true;
 
-        try {
-          const filesInput = document.getElementById('compFiles');
-          const newAttachments = await readFilesAsBase64(filesInput.files);
+    //     try {
+    //       const filesInput = document.getElementById('compFiles');
+    //       const newAttachments = await readFilesAsBase64(filesInput.files);
 
-          const res = await apiPost({
-            action: 'send',
-            to: document.getElementById('compTo').value,
-            cc: document.getElementById('compCc').value,
-            subject: document.getElementById('compSubject').value,
-            body: document.getElementById('compBody').value,
-            forwardedAttachments: forwardedFiles,
-            attachments: newAttachments
-          });
+    //       const res = await apiPost({
+    //         action: 'send',
+    //         to: document.getElementById('compTo').value,
+    //         cc: document.getElementById('compCc').value,
+    //         subject: document.getElementById('compSubject').value,
+    //         body: document.getElementById('compBody').value,
+    //         forwardedAttachments: forwardedFiles,
+    //         attachments: newAttachments
+    //       });
 
-          btn.disabled = false;
-          if (!res.ok) {
-            msgEl.textContent = res.error || 'Gửi thư thất bại';
-            return;
-          }
+    //       btn.disabled = false;
+    //       if (!res.ok) {
+    //         msgEl.textContent = res.error || 'Gửi thư thất bại';
+    //         return;
+    //       }
 
-          state.composing = false;
-          await loadMessages();
-        } catch (err) {
-          btn.disabled = false;
-          msgEl.textContent = err.message || 'Lỗi khi đọc tệp đính kèm';
-        }
-      });
-    }
+    //       state.composing = false;
+    //       await loadMessages();
+    //     } catch (err) {
+    //       btn.disabled = false;
+    //       msgEl.textContent = err.message || 'Lỗi khi đọc tệp đính kèm';
+    //     }
+    //   });
+    // }
     
-    // function openForwardCompose(msg) {
+    // fisrt version  function openForwardCompose(msg) {
     //   const cleanSubject = String(msg.subject || '(Không tiêu đề)').replace(/^Fwd:\s*/i, '');
     //   const forwardHeader = [
     //     '',
