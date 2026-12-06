@@ -158,6 +158,8 @@
         </div>
       </section>
 
+      <div id="statusBanner" style="display:none;margin-bottom:10px"></div>
+      
       <section id="readerPane" class="reader">
         <div class="empty">Chọn một thư để xem nội dung hoặc bấm "+ Soạn thư".</div>
       </section>
@@ -566,8 +568,14 @@
           btn.disabled = false;
           if (!res.ok) {
             msgEl.textContent = res.error || 'Gửi thư thất bại';
+            showStatus(res.error || 'Gửi thư thất bại', true);
             return;
           }
+
+          state.composing = false;
+          readerPane.innerHTML = '';
+          await loadMessages();
+          showStatus('Đã gửi thư thành công.');
 
           state.composing = false;
           readerPane.innerHTML = '';
@@ -1103,6 +1111,28 @@
 
     loadSession();
     if (state.user && state.token) showApp();
+
+    let statusTimer = null;
+
+    function showStatus(message, isError = false) {
+      const banner = document.getElementById('statusBanner');
+      if (!banner) return;
+
+      banner.style.display = 'block';
+      banner.style.padding = '8px 12px';
+      banner.style.borderRadius = '6px';
+      banner.style.fontSize = '13px';
+      banner.style.border = isError ? '1px solid #fca5a5' : '1px solid #86efac';
+      banner.style.background = isError ? '#fef2f2' : '#f0fdf4';
+      banner.style.color = isError ? '#b91c1c' : '#166534';
+      banner.textContent = message;
+
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(() => {
+        banner.style.display = 'none';
+      }, 4000);
+    }
+    
   </script>
 </body>
 </html>
