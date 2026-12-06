@@ -535,7 +535,7 @@
 
       renderForwardedList();
 
-      document.getElementById('cancelComposeBtn').addEventListener('click', () => {
+        document.getElementById('cancelComposeBtn').addEventListener('click', () => {
         state.composing = false;
         readerPane.innerHTML = '';
         if (typeof renderMessageList === 'function') {
@@ -543,6 +543,99 @@
         }
       });
 
+      document.getElementById('composeForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('sendMailBtn');
+        const msgEl = document.getElementById('composeMsg');
+        msgEl.style.color = '#b91c1c';
+        msgEl.textContent = 'Đang gửi thư...';
+        btn.disabled = true;
+
+        try {
+          const filesInput = document.getElementById('compFiles');
+          const newAttachments = await readFilesAsBase64(filesInput.files);
+
+          const res = await apiPost({
+            action: 'send',
+            to: document.getElementById('compTo').value,
+            cc: document.getElementById('compCc').value,
+            subject: document.getElementById('compSubject').value,
+            body: document.getElementById('compBody').value,
+            forwardedAttachments: forwardedFiles,
+            attachments: newAttachments
+          });
+
+          btn.disabled = false;
+          if (!res.ok) {
+            const errText = res.error || 'Gửi thư thất bại';
+            msgEl.textContent = errText;
+            showStatus(errText, true);
+            return;
+          }
+
+          state.composing = false;
+          readerPane.innerHTML = '';
+          await loadMessages();
+          showStatus('Đã gửi thư thành công.');
+        } catch (err) {
+          const errText = err.message || 'Lỗi khi đọc tệp đính kèm';
+          btn.disabled = false;
+          msgEl.textContent = errText;
+          showStatus(errText, true);
+        }
+      });
+    } // <--- Dấu } đóng hàm renderCompose
+    
+      // document.getElementById('cancelComposeBtn').addEventListener('click', () => {
+      //   state.composing = false;
+      //   readerPane.innerHTML = '';
+      //   if (typeof renderMessageList === 'function') {
+      //     renderMessageList();
+      //   }
+      // });
+
+      // document.getElementById('composeForm').addEventListener('submit', async (e) => {
+      //   e.preventDefault();
+      //   const btn = document.getElementById('sendMailBtn');
+      //   const msgEl = document.getElementById('composeMsg');
+      //   msgEl.style.color = '#b91c1c';
+      //   msgEl.textContent = 'Đang gửi thư...';
+      //   btn.disabled = true;
+
+      //   try {
+      //     const filesInput = document.getElementById('compFiles');
+      //     const newAttachments = await readFilesAsBase64(filesInput.files);
+
+      //     const res = await apiPost({
+      //       action: 'send',
+      //       to: document.getElementById('compTo').value,
+      //       cc: document.getElementById('compCc').value,
+      //       subject: document.getElementById('compSubject').value,
+      //       body: document.getElementById('compBody').value,
+      //       forwardedAttachments: forwardedFiles,
+      //       attachments: newAttachments
+      //     });
+
+      //     btn.disabled = false;
+      //     if (!res.ok) {
+      //       const errText = res.error || 'Gửi thư thất bại';
+      //       msgEl.textContent = errText;
+      //       showStatus(errText, true);
+      //       return;
+      //     }
+
+      //     state.composing = false;
+      //     readerPane.innerHTML = '';
+      //     await loadMessages();
+      //     showStatus('Đã gửi thư thành công.');
+      //   } catch (err) {
+      //     const errText = err.message || 'Lỗi khi đọc tệp đính kèm';
+      //     btn.disabled = false;
+      //     msgEl.textContent = errText;
+      //     showStatus(errText, true);
+      //   }
+      // });
+      
     //   document.getElementById('composeForm').addEventListener('submit', async (e) => {
     //     e.preventDefault();
     //     const btn = document.getElementById('sendMailBtn');
@@ -589,47 +682,7 @@
     //   });
     // }
 
-      document.getElementById('composeForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const btn = document.getElementById('sendMailBtn');
-        const msgEl = document.getElementById('composeMsg');
-        msgEl.style.color = '#b91c1c';
-        msgEl.textContent = 'Đang gửi thư...';
-        btn.disabled = true;
-
-        try {
-          const filesInput = document.getElementById('compFiles');
-          const newAttachments = await readFilesAsBase64(filesInput.files);
-
-          const res = await apiPost({
-            action: 'send',
-            to: document.getElementById('compTo').value,
-            cc: document.getElementById('compCc').value,
-            subject: document.getElementById('compSubject').value,
-            body: document.getElementById('compBody').value,
-            forwardedAttachments: forwardedFiles,
-            attachments: newAttachments
-          });
-
-          btn.disabled = false;
-          if (!res.ok) {
-            const errText = res.error || 'Gửi thư thất bại';
-            msgEl.textContent = errText;
-            showStatus(errText, true);
-            return;
-          }
-
-          state.composing = false;
-          readerPane.innerHTML = '';
-          await loadMessages();
-          showStatus('Đã gửi thư thành công.');
-        } catch (err) {
-          const errText = err.message || 'Lỗi khi đọc tệp đính kèm';
-          btn.disabled = false;
-          msgEl.textContent = errText;
-          showStatus(errText, true);
-        }
-      });
+      
       
     
     //Second version function renderCompose(toDefault = '', subjectDefault = '', bodyDefault = '', ccDefault = '') {
@@ -885,7 +938,7 @@
     //     body: forwardHeader + (msg.body || ''),
     //     forwardedAttachments: Array.isArray(msg.attachments) ? msg.attachments.slice() : []
     //   });
-    }
+    // }
 
     function readFilesAsBase64(fileList) {
       const files = Array.from(fileList || []);
