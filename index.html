@@ -384,6 +384,7 @@
         <div class="card">
           <div class="toolbar">
             <button class="secondary" id="replyBtn">Trả lời</button>
+            <button type="button" class="secondary" id="forwardMsgBtn">Chuyển tiếp</button>
             <button class="danger" id="delBtn">Xóa thư</button>
           </div>
           <h3 style="margin:0">${escapeHtml(msg.subject)}</h3>
@@ -414,113 +415,249 @@
       });
     }
 
-    function renderCompose(toDefault = '', subjectDefault = '', bodyDefault = '', ccDefault = '') {
+    // function renderCompose(toDefault = '', subjectDefault = '', bodyDefault = '', ccDefault = '') {
+    //   state.composing = true;
+    //   state.selectedId = null;
+    //   renderList();
+
+    //   const optionsHtml = state.users
+    //     .filter(u => u.email !== state.user.email)
+    //     .map(u => `<option value="${escapeHtml(u.email)}">${escapeHtml(u.name ? `${u.name} <${u.email}>` : u.email)}</option>`)
+    //     .join('');
+
+    //   document.getElementById('readerPane').innerHTML = `
+    //     <div class="card">
+    //       <h3 style="margin:0 0 14px">Soạn thư mới</h3>
+    //       <form id="composeForm">
+    //         <div class="field">
+    //           <label>Đến (To - nhiều email cách nhau bởi dấu phẩy)</label>
+    //           <input list="userList" id="toInput" value="${escapeHtml(toDefault)}" required placeholder="a@mhln.com, b@mhln.com" />
+    //           <datalist id="userList">${optionsHtml}</datalist>
+    //         </div>
+    //         <div class="field">
+    //           <label>Cc (tùy chọn - nhiều email cách nhau bởi dấu phẩy)</label>
+    //           <input list="userList" id="ccInput" value="${escapeHtml(ccDefault)}" placeholder="quanly@mhln.com, c@mhln.com" />
+    //         </div>
+    //         <div class="field">
+    //           <label>Tiêu đề</label>
+    //           <input type="text" id="subInput" value="${escapeHtml(subjectDefault)}" required placeholder="Nhập tiêu đề..." />
+    //         </div>
+    //         <div class="field">
+    //           <label>Nội dung</label>
+    //           <textarea id="bodyInput" required placeholder="Nhập nội dung thư...">${escapeHtml(bodyDefault)}</textarea>
+    //         </div>
+    //         <div class="field">
+    //           <label>Tệp đính kèm (tối đa 4 MB / tệp)</label>
+    //           <input type="file" id="attInput" multiple />
+    //           <div class="hint">Tệp sẽ được tải lên thư mục Google Drive cấu hình sẵn.</div>
+    //         </div>
+    //         <div style="display:flex;gap:8px">
+    //           <button type="submit" id="sendSubmitBtn">Gửi thư</button>
+    //           <button type="button" class="secondary" id="cancelComposeBtn">Hủy</button>
+    //         </div>
+    //         <div id="composeErr" class="err"></div>
+    //       </form>
+    //     </div>
+    //   `;
+
+    //   document.getElementById('cancelComposeBtn').addEventListener('click', () => {
+    //     state.composing = false;
+    //     document.getElementById('readerPane').innerHTML = '<div class="empty">Đã hủy soạn thư.</div>';
+    //   });
+
+    //   document.getElementById('composeForm').addEventListener('submit', async (e) => {
+    //     e.preventDefault();
+    //     const btn = document.getElementById('sendSubmitBtn');
+    //     const errEl = document.getElementById('composeErr');
+    //     errEl.textContent = '';
+    //     btn.disabled = true;
+    //     btn.textContent = 'Đang gửi...';
+
+    //     try {
+    //       const fileInput = document.getElementById('attInput');
+    //       const selectedFiles = Array.from((fileInput && fileInput.files) || []);
+
+    //       for (const f of selectedFiles) {
+    //         if (f.size > MAX_FILE_BYTES) {
+    //           errEl.textContent = `Tệp "${f.name}" vượt quá giới hạn 4 MB`;
+    //           btn.disabled = false;
+    //           btn.textContent = 'Gửi thư';
+    //           return;
+    //         }
+    //       }
+
+    //       const attachments = await Promise.all(selectedFiles.map(readFileAsBase64));
+    //       const toEmail = document.getElementById('toInput').value.trim();
+    //       const ccEmail = document.getElementById('ccInput').value.trim();
+    //       const subject = document.getElementById('subInput').value.trim();
+    //       const body = document.getElementById('bodyInput').value.trim();
+
+    //       const res = await apiPost({
+    //         action: 'send',
+    //         toEmail,
+    //         ccEmail,
+    //         subject,
+    //         body,
+    //         attachments
+    //       });
+
+    //       btn.disabled = false;
+    //       btn.textContent = 'Gửi thư';
+
+    //       if (!res.ok) {
+    //         errEl.textContent = res.error || 'Gửi thư thất bại';
+    //         return;
+    //       }
+
+    //       state.composing = false;
+    //       state.tab = 'sent';
+    //       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'sent'));
+    //       document.getElementById('readerPane').innerHTML = '<div class="empty">Đã gửi thư thành công.</div>';
+    //       await loadMailbox();
+    //     } catch (err) {
+    //       btn.disabled = false;
+    //       btn.textContent = 'Gửi thư';
+    //       errEl.textContent = err.message || 'Lỗi khi xử lý tệp hoặc gửi thư';
+    //     }
+    //   });
+    // }
+
+    function renderCompose(prefill = {}) {
       state.composing = true;
       state.selectedId = null;
-      renderList();
-
-      const optionsHtml = state.users
-        .filter(u => u.email !== state.user.email)
-        .map(u => `<option value="${escapeHtml(u.email)}">${escapeHtml(u.name ? `${u.name} <${u.email}>` : u.email)}</option>`)
-        .join('');
+      const forwardedFiles = Array.isArray(prefill.forwardedAttachments)
+        ? prefill.forwardedAttachments.slice()
+        : [];
 
       document.getElementById('readerPane').innerHTML = `
         <div class="card">
-          <h3 style="margin:0 0 14px">Soạn thư mới</h3>
+          <h3 style="margin:0 0 14px">${prefill.subject ? 'Chuyển tiếp / Soạn thư' : 'Soạn thư mới'}</h3>
           <form id="composeForm">
             <div class="field">
-              <label>Đến (To - nhiều email cách nhau bởi dấu phẩy)</label>
-              <input list="userList" id="toInput" value="${escapeHtml(toDefault)}" required placeholder="a@mhln.com, b@mhln.com" />
-              <datalist id="userList">${optionsHtml}</datalist>
+              <label>Đến (To - phân cách bằng dấu phẩy)</label>
+              <input type="text" id="compTo" required placeholder="nguoinhan@mhln.com" value="${escapeHtml(prefill.to || '')}" />
             </div>
             <div class="field">
-              <label>Cc (tùy chọn - nhiều email cách nhau bởi dấu phẩy)</label>
-              <input list="userList" id="ccInput" value="${escapeHtml(ccDefault)}" placeholder="quanly@mhln.com, c@mhln.com" />
+              <label>Đồng gửi (Cc - tùy chọn)</label>
+              <input type="text" id="compCc" placeholder="donggui@mhln.com" value="${escapeHtml(prefill.cc || '')}" />
             </div>
             <div class="field">
               <label>Tiêu đề</label>
-              <input type="text" id="subInput" value="${escapeHtml(subjectDefault)}" required placeholder="Nhập tiêu đề..." />
+              <input type="text" id="compSubject" required placeholder="Nhập tiêu đề thư" value="${escapeHtml(prefill.subject || '')}" />
             </div>
             <div class="field">
               <label>Nội dung</label>
-              <textarea id="bodyInput" required placeholder="Nhập nội dung thư...">${escapeHtml(bodyDefault)}</textarea>
+              <textarea id="compBody" rows="10" placeholder="Nhập nội dung thư...">${escapeHtml(prefill.body || '')}</textarea>
+            </div>
+            <div id="forwardedFilesWrap" class="field" style="${forwardedFiles.length ? '' : 'display:none'}">
+              <label>Tệp đính kèm chuyển tiếp từ thư gốc</label>
+              <div id="forwardedFilesList" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"></div>
             </div>
             <div class="field">
-              <label>Tệp đính kèm (tối đa 4 MB / tệp)</label>
-              <input type="file" id="attInput" multiple />
-              <div class="hint">Tệp sẽ được tải lên thư mục Google Drive cấu hình sẵn.</div>
+              <label>Đính kèm thêm tệp mới (tùy chọn)</label>
+              <input type="file" id="compFiles" multiple />
             </div>
             <div style="display:flex;gap:8px">
-              <button type="submit" id="sendSubmitBtn">Gửi thư</button>
+              <button type="submit" id="sendMailBtn">Gửi thư</button>
               <button type="button" class="secondary" id="cancelComposeBtn">Hủy</button>
             </div>
-            <div id="composeErr" class="err"></div>
+            <div id="composeMsg" class="err"></div>
           </form>
         </div>
       `;
 
+      function renderForwardedList() {
+        const wrap = document.getElementById('forwardedFilesWrap');
+        const listEl = document.getElementById('forwardedFilesList');
+        if (!forwardedFiles.length) {
+          wrap.style.display = 'none';
+          listEl.innerHTML = '';
+          return;
+        }
+        wrap.style.display = 'block';
+        listEl.innerHTML = forwardedFiles.map((f, idx) => `
+          <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:#f8fafc">
+            ${escapeHtml(f.name)}
+            <button type="button" class="secondary remove-fwd-file" data-idx="${idx}" style="padding:0 6px;font-size:11px">×</button>
+          </span>
+        `).join('');
+
+        listEl.querySelectorAll('.remove-fwd-file').forEach(btn => {
+          btn.addEventListener('click', () => {
+            forwardedFiles.splice(Number(btn.dataset.idx), 1);
+            renderForwardedList();
+          });
+        });
+      }
+
+      renderForwardedList();
+
       document.getElementById('cancelComposeBtn').addEventListener('click', () => {
         state.composing = false;
-        document.getElementById('readerPane').innerHTML = '<div class="empty">Đã hủy soạn thư.</div>';
+        renderMessageList();
       });
 
       document.getElementById('composeForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const btn = document.getElementById('sendSubmitBtn');
-        const errEl = document.getElementById('composeErr');
-        errEl.textContent = '';
+        const btn = document.getElementById('sendMailBtn');
+        const msgEl = document.getElementById('composeMsg');
+        msgEl.style.color = '#b91c1c';
+        msgEl.textContent = 'Đang gửi thư...';
         btn.disabled = true;
-        btn.textContent = 'Đang gửi...';
 
         try {
-          const fileInput = document.getElementById('attInput');
-          const selectedFiles = Array.from((fileInput && fileInput.files) || []);
-
-          for (const f of selectedFiles) {
-            if (f.size > MAX_FILE_BYTES) {
-              errEl.textContent = `Tệp "${f.name}" vượt quá giới hạn 4 MB`;
-              btn.disabled = false;
-              btn.textContent = 'Gửi thư';
-              return;
-            }
-          }
-
-          const attachments = await Promise.all(selectedFiles.map(readFileAsBase64));
-          const toEmail = document.getElementById('toInput').value.trim();
-          const ccEmail = document.getElementById('ccInput').value.trim();
-          const subject = document.getElementById('subInput').value.trim();
-          const body = document.getElementById('bodyInput').value.trim();
+          const filesInput = document.getElementById('compFiles');
+          const newAttachments = await readFilesAsBase64(filesInput.files);
 
           const res = await apiPost({
             action: 'send',
-            toEmail,
-            ccEmail,
-            subject,
-            body,
-            attachments
+            to: document.getElementById('compTo').value,
+            cc: document.getElementById('compCc').value,
+            subject: document.getElementById('compSubject').value,
+            body: document.getElementById('compBody').value,
+            forwardedAttachments: forwardedFiles,
+            attachments: newAttachments
           });
 
           btn.disabled = false;
-          btn.textContent = 'Gửi thư';
-
           if (!res.ok) {
-            errEl.textContent = res.error || 'Gửi thư thất bại';
+            msgEl.textContent = res.error || 'Gửi thư thất bại';
             return;
           }
 
           state.composing = false;
-          state.tab = 'sent';
-          document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'sent'));
-          document.getElementById('readerPane').innerHTML = '<div class="empty">Đã gửi thư thành công.</div>';
-          await loadMailbox();
+          await loadMessages();
         } catch (err) {
           btn.disabled = false;
-          btn.textContent = 'Gửi thư';
-          errEl.textContent = err.message || 'Lỗi khi xử lý tệp hoặc gửi thư';
+          msgEl.textContent = err.message || 'Lỗi khi đọc tệp đính kèm';
         }
       });
     }
+    
+    function openForwardCompose(msg) {
+      const cleanSubject = String(msg.subject || '(Không tiêu đề)').replace(/^Fwd:\s*/i, '');
+      const forwardHeader = [
+        '',
+        '',
+        '---------- Thư được chuyển tiếp ----------',
+        `Từ: ${msg.fromName ? `${msg.fromName} <${msg.from}>` : msg.from}`,
+        `Thời gian: ${msg.createdAt || ''}`,
+        `Tiêu đề: ${msg.subject || '(Không tiêu đề)'}`,
+        `Đến: ${msg.to || ''}`,
+        msg.cc ? `Cc: ${msg.cc}` : '',
+        '------------------------------------------',
+        ''
+      ].filter((line, idx) => idx !== 7 || line !== '').join('\n');
 
+      renderCompose({
+        to: '',
+        cc: '',
+        subject: `Fwd: ${cleanSubject}`,
+        body: forwardHeader + (msg.body || ''),
+        forwardedAttachments: Array.isArray(msg.attachments) ? msg.attachments.slice() : []
+      });
+    }
+    
     function renderCreateUser() {
       state.composing = false;
       state.selectedId = null;
@@ -624,6 +761,11 @@
         </div>
       `;
 
+      const forwardBtn = document.getElementById('forwardMsgBtn');
+      if (forwardBtn) {
+        forwardBtn.addEventListener('click', () => openForwardCompose(msg));
+      }
+      
       document.getElementById('changePassForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = document.getElementById('changePassBtn');
