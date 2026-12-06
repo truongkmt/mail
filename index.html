@@ -116,7 +116,7 @@
     <form id="loginForm">
       <div class="field">
         <label>Email nội bộ</label>
-        <input type="email" id="loginEmail" required placeholder="admin@noibo.local" />
+        <input type="email" id="loginEmail" required placeholder="ten@mhln.com" />
       </div>
       <div class="field">
         <label>Mật khẩu</label>
@@ -430,12 +430,12 @@
           <form id="composeForm">
             <div class="field">
               <label>Đến (To - nhiều email cách nhau bởi dấu phẩy)</label>
-              <input list="userList" id="toInput" value="${escapeHtml(toDefault)}" required placeholder="a@noibo.local, b@noibo.local" />
+              <input list="userList" id="toInput" value="${escapeHtml(toDefault)}" required placeholder="a@mhln.com, b@mhln.com" />
               <datalist id="userList">${optionsHtml}</datalist>
             </div>
             <div class="field">
               <label>Cc (tùy chọn - nhiều email cách nhau bởi dấu phẩy)</label>
-              <input list="userList" id="ccInput" value="${escapeHtml(ccDefault)}" placeholder="quanly@noibo.local, c@noibo.local" />
+              <input list="userList" id="ccInput" value="${escapeHtml(ccDefault)}" placeholder="quanly@mhln.com, c@mhln.com" />
             </div>
             <div class="field">
               <label>Tiêu đề</label>
@@ -533,7 +533,7 @@
           <form id="createUserForm">
             <div class="field">
               <label>Email nội bộ</label>
-              <input type="email" id="newEmail" required placeholder="nhanvien@noibo.local" />
+              <input type="email" id="newEmail" required placeholder="nhanvien@c@mhln.com" />
             </div>
             <div class="field">
               <label>Họ và tên</label>
@@ -564,13 +564,20 @@
         e.preventDefault();
         const btn = document.getElementById('createUserBtn');
         const msgEl = document.getElementById('createUserMsg');
+        const emailVal = document.getElementById('newEmail').value.trim().toLowerCase();
+
         msgEl.style.color = '#b91c1c';
+        if (!/^[a-z0-9._-]+@mhln\.com$/.test(emailVal)) {
+          msgEl.textContent = 'Email bắt buộc phải kết thúc bằng @mhln.com (chỉ gồm chữ thường, số, dấu chấm, gạch dưới, gạch ngang).';
+          return;
+        }
+
         msgEl.textContent = 'Đang tạo tài khoản...';
         btn.disabled = true;
 
         const res = await apiPost({
           action: 'createUser',
-          email: document.getElementById('newEmail').value.trim().toLowerCase(),
+          email: emailVal,
           name: document.getElementById('newName').value.trim(),
           dept: document.getElementById('newDept').value.trim(),
           password: document.getElementById('newPass').value,
@@ -585,8 +592,7 @@
 
         msgEl.style.color = '#15803d';
         msgEl.textContent = `Đã tạo tài khoản ${res.user.email}`;
-        e.target.reset();
-        await loadUsers();
+        await renderAdminUsers();
       });
     }
 
