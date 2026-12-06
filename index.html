@@ -812,6 +812,31 @@
     //   });
     // }
 
+    function readFilesAsBase64(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return Promise.resolve([]);
+
+      return Promise.all(
+        files.map(file => new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const result = String(reader.result || '');
+            // Tách phần tiền tố "data:<mimeType>;base64," để chỉ lấy chuỗi base64 thuần
+            const commaIdx = result.indexOf(',');
+            const base64 = commaIdx >= 0 ? result.slice(commaIdx + 1) : result;
+            resolve({
+              name: file.name,
+              mimeType: file.type || 'application/octet-stream',
+              size: file.size || 0,
+              base64
+            });
+          };
+          reader.onerror = () => reject(new Error(`Không đọc được tệp: ${file.name}`));
+          reader.readAsDataURL(file);
+        }))
+      );
+    }
+    
     function openForwardCompose(msg) {
       const sender = msg.fromEmail || msg.from || '';
       const recipient = msg.toEmail || msg.to || '';
