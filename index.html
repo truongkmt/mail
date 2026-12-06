@@ -527,7 +527,19 @@
     //   });
     // }
 
-    function renderCompose(prefill = {}) {
+    function renderCompose(toOrObj = '', subjectArg = '', bodyArg = '', ccArg = '') {
+      // Chuẩn hóa tham số: nếu truyền object (từ Forward) hoặc truyền rời (từ Reply / Soạn mới)
+      const isObj = toOrObj && typeof toOrObj === 'object' && !Array.isArray(toOrObj);
+      const prefill = isObj
+        ? toOrObj
+        : {
+            to: toOrObj || '',
+            subject: subjectArg || '',
+            body: bodyArg || '',
+            cc: ccArg || '',
+            forwardedAttachments: []
+          };
+
       state.composing = true;
       state.selectedId = null;
       const forwardedFiles = Array.isArray(prefill.forwardedAttachments)
@@ -639,17 +651,45 @@
       });
     }
     
+    // function openForwardCompose(msg) {
+    //   const cleanSubject = String(msg.subject || '(Không tiêu đề)').replace(/^Fwd:\s*/i, '');
+    //   const forwardHeader = [
+    //     '',
+    //     '',
+    //     '---------- Thư được chuyển tiếp ----------',
+    //     `Từ: ${msg.fromName ? `${msg.fromName} <${msg.from}>` : msg.from}`,
+    //     `Thời gian: ${msg.createdAt || ''}`,
+    //     `Tiêu đề: ${msg.subject || '(Không tiêu đề)'}`,
+    //     `Đến: ${msg.to || ''}`,
+    //     msg.cc ? `Cc: ${msg.cc}` : '',
+    //     '------------------------------------------',
+    //     ''
+    //   ].filter((line, idx) => idx !== 7 || line !== '').join('\n');
+
+    //   renderCompose({
+    //     to: '',
+    //     cc: '',
+    //     subject: `Fwd: ${cleanSubject}`,
+    //     body: forwardHeader + (msg.body || ''),
+    //     forwardedAttachments: Array.isArray(msg.attachments) ? msg.attachments.slice() : []
+    //   });
+    // }
+
     function openForwardCompose(msg) {
+      const sender = msg.fromEmail || msg.from || '';
+      const recipient = msg.toEmail || msg.to || '';
+      const ccAddr = msg.ccEmail || msg.cc || '';
       const cleanSubject = String(msg.subject || '(Không tiêu đề)').replace(/^Fwd:\s*/i, '');
+
       const forwardHeader = [
         '',
         '',
         '---------- Thư được chuyển tiếp ----------',
-        `Từ: ${msg.fromName ? `${msg.fromName} <${msg.from}>` : msg.from}`,
-        `Thời gian: ${msg.createdAt || ''}`,
+        `Từ: ${sender}`,
+        `Thời gian: ${typeof formatTime === 'function' ? formatTime(msg.createdAt) : (msg.createdAt || '')}`,
         `Tiêu đề: ${msg.subject || '(Không tiêu đề)'}`,
-        `Đến: ${msg.to || ''}`,
-        msg.cc ? `Cc: ${msg.cc}` : '',
+        `Đến: ${recipient}`,
+        ccAddr ? `Cc: ${ccAddr}` : '',
         '------------------------------------------',
         ''
       ].filter((line, idx) => idx !== 7 || line !== '').join('\n');
