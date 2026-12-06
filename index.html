@@ -399,6 +399,11 @@
         </div>
       `;
 
+      const forwardBtn = document.getElementById('forwardMsgBtn');
+      if (forwardBtn) {
+        forwardBtn.addEventListener('click', () => openForwardCompose(msg));
+      }
+      
       document.getElementById('replyBtn').addEventListener('click', () => {
         const targetAddr = state.tab === 'inbox' ? msg.fromEmail : msg.toEmail;
         const replySub = msg.subject.startsWith('Re: ') ? msg.subject : `Re: ${msg.subject}`;
@@ -761,10 +766,32 @@
         </div>
       `;
 
-      const forwardBtn = document.getElementById('forwardMsgBtn');
-      if (forwardBtn) {
-        forwardBtn.addEventListener('click', () => openForwardCompose(msg));
-      }
+      // const readerPaneEl = document.getElementById('readerPane');
+      // if (readerPaneEl) {
+      //   readerPaneEl.addEventListener('click', (event) => {
+      //     const btn = event.target.closest('#forwardMsgBtn');
+      //     if (!btn) return;
+      
+      //     const currentMsg = state.currentMessage || state.activeMessage || null;
+      //     if (currentMsg) {
+      //       openForwardCompose(currentMsg);
+      //       return;
+      //     }
+      
+      //     if (state.selectedId) {
+      //       const list = Array.isArray(state.messages) ? state.messages : [];
+      //       const found = list.find(m => String(m.id) === String(state.selectedId));
+      //       if (found) {
+      //         openForwardCompose(found);
+      //       }
+      //     }
+      //   });
+      // }
+      
+      // const forwardBtn = document.getElementById('forwardMsgBtn');
+      // if (forwardBtn) {
+      //   forwardBtn.addEventListener('click', () => openForwardCompose(msg));
+      // }
       
       document.getElementById('changePassForm').addEventListener('submit', async (e) => {
         e.preventDefault();
