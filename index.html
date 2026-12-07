@@ -573,10 +573,15 @@
             return;
           }
 
+          const totalAttachments = forwardedFiles.length + newAttachments.length;
+          const successMsg = totalAttachments > 0
+            ? `Đã gửi thư thành công (kèm ${totalAttachments} tệp đính kèm).`
+            : 'Đã gửi thư thành công.';
+
           state.composing = false;
           readerPane.innerHTML = '';
-          await loadMessages();
-          showStatus('Đã gửi thư thành công.');
+          await loadMailbox();
+          showStatus(successMsg);
         } catch (err) {
           const errText = err.message || 'Lỗi khi đọc tệp đính kèm';
           btn.disabled = false;
