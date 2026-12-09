@@ -435,6 +435,9 @@
       });
 
       document.getElementById('delBtn').addEventListener('click', async () => {
+        if (!window.confirm('Bạn có chắc muốn xóa thư này không?')) {
+          return;
+        }
         const res = await apiPost({ action: 'deleteMsg', id: msg.id });
         if (res.ok) {
           state.selectedId = null;
