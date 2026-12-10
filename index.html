@@ -1416,8 +1416,13 @@
       }, 4000);
     }
 
+    function isAdminUser() {
+      const role = String((state && state.user && state.user.role) || '').trim().toLowerCase();
+      return role === 'admin';
+    }
+    
     state.managedUsers = [];
-
+    
     async function loadManagedUsers() {
       const section = document.getElementById('adminUsersSection');
       const tbody = document.getElementById('usersTableBody');
