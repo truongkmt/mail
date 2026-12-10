@@ -325,6 +325,42 @@
       }
     });
 
+    function setActiveTab(tabName) {
+      const adminSection = document.getElementById('adminUsersSection');
+      const msgListWrap = document.querySelector('.msg-list-wrap');
+      const readerPane = document.getElementById('readerPane');
+      const isAdminTab = tabName === 'adminUsers';
+    
+      if (adminSection) {
+        adminSection.style.display = isAdminTab ? 'block' : 'none';
+      }
+      if (msgListWrap) {
+        msgListWrap.style.display = isAdminTab ? 'none' : '';
+      }
+      if (readerPane) {
+        readerPane.style.display = isAdminTab ? 'none' : '';
+      }
+    
+      document.querySelectorAll('.sidebar .nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+    
+      if (isAdminTab && typeof loadUsers === 'function') {
+        loadUsers();
+      }
+    }
+    
+    document.querySelectorAll('.sidebar .nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        if (!tab) return;
+        setActiveTab(tab);
+        if (tab !== 'adminUsers' && typeof handleTabClick === 'function') {
+          handleTabClick(tab);
+        }
+      });
+    });
+    
     function showLogin(errMsg = '') {
       state.user = null;
       state.token = null;
