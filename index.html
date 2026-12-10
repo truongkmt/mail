@@ -321,14 +321,44 @@
       document.getElementById('userInfo').textContent =
         `${state.user.name || state.user.email} (${state.user.email})`;
 
-      const adminBtn = document.getElementById('adminUsersBtn');
       const isAdmin = String((state.user && state.user.role) || '').trim().toLowerCase() === 'admin';
-      adminBtn.style.display = isAdmin ? 'flex' : 'none';
-
-      loadMailbox();
-      if (isAdmin && typeof loadUsers === 'function') {
-        loadUsers();
+      const adminBtn = document.getElementById('adminUsersBtn');
+      if (adminBtn) {
+        adminBtn.style.display = isAdmin ? 'flex' : 'none';
       }
+
+      toggleAdminUsersSection(false);
+      if (typeof loadMailbox === 'function') {
+        loadMailbox();
+      }
+    }
+
+    document.querySelectorAll('.sidebar .nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        if (!tab) return;
+
+        document.querySelectorAll('.sidebar .nav-btn').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+
+        if (tab === 'adminUsers') {
+          toggleAdminUsersSection(true);
+          if (typeof loadUsers === 'function') {
+            loadUsers();
+          }
+          return;
+        }
+
+        toggleAdminUsersSection(false);
+      });
+    });
+
+    const composeBtnEl = document.getElementById('composeBtn');
+    if (composeBtnEl) {
+      composeBtnEl.addEventListener('click', () => {
+        toggleAdminUsersSection(false);
+      });
     }
 
     document.getElementById('adminUsersBtn').addEventListener('click', () => {
