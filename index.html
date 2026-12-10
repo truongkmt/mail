@@ -1191,6 +1191,30 @@
             <div id="createUserMsg" class="err"></div>
           </form>
         </div>
+        <div id="adminUsersSection" class="card" style="display:none;margin-top:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+          <h3 style="margin:0;font-size:15px;">Quản lý tài khoản</h3>
+          <button type="button" id="reloadUsersBtn" class="secondary" style="padding:5px 10px;font-size:12px;">Tải lại danh sách</button>
+        </div>
+      
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+            <thead>
+              <tr style="border-bottom:1px solid var(--border);text-align:left;background:#f8fafc;">
+                <th style="padding:8px;">Email</th>
+                <th style="padding:8px;">Họ tên</th>
+                <th style="padding:8px;">Bộ phận</th>
+                <th style="padding:8px;">Quyền</th>
+                <th style="padding:8px;">Trạng thái</th>
+                <th style="padding:8px;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody">
+              <tr><td colspan="6" class="empty">Đang tải danh sách tài khoản...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
       `;
 
       document.getElementById('createUserForm').addEventListener('submit', async (e) => {
@@ -1391,6 +1415,178 @@
         banner.style.display = 'none';
       }, 4000);
     }
+
+    state.managedUsers = [];
+
+    async function loadManagedUsers() {
+      const section = document.getElementById('adminUsersSection');
+      const tbody = document.getElementById('usersTableBody');
+      if (!section || !tbody) return;
+    
+      if (!isAdminUser()) {
+        section.style.display = 'none';
+        return;
+      }
+    
+      section.style.display = 'block';
+      tbody.innerHTML = '<tr><td colspan="6" class="empty">Đang tải danh sách tài khoản...</td></tr>';
+    
+      try {
+        const res = await apiPost({ action: 'listUsers' });
+        if (!res.ok) {
+          tbody.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml(res.error || 'Không tải được danh sách')}</td></tr>`;
+          return;
+        }
+        state.managedUsers = res.users || [];
+        renderUsersTable();
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml(err.message || 'Lỗi kết nối')}</td></tr>`;
+      }
+    }
+    
+    function renderUsersTable() {
+      const tbody = document.getElementById('usersTableBody');
+      if (!tbody) return;
+    
+      if (!state.managedUsers.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty">Chưa có tài khoản nào.</td></tr>';
+        return;
+      }
+    
+      const currentEmail = String((state.user && state.user.email) || '').toLowerCase();
+    
+      tbody.innerHTML = state.managedUsers.map(u => {
+        const email = String(u.email || '').toLowerCase();
+        const isSelf = email === currentEmail;
+        const isBlocked = String(u.status || 'active') === 'blocked';
+        const roleVal = String(u.role || 'user') === 'admin' ? 'admin' : 'user';
+    
+        return `
+          <tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:8px;"><strong>${escapeHtml(email)}</strong></td>
+            <td style="padding:8px;">${escapeHtml(u.name || '')}</td>
+            <td style="padding:8px;">${escapeHtml(u.dept || '')}</td>
+            <td style="padding:8px;">
+              <select class="user-role-select" data-email="${escapeHtml(email)}" ${isSelf ? 'disabled' : ''} style="padding:4px 6px;border:1px solid var(--border);border-radius:4px;font-size:12px;">
+                <option value="user" ${roleVal === 'user' ? 'selected' : ''}>user</option>
+                <option value="admin" ${roleVal === 'admin' ? 'selected' : ''}>admin</option>
+              </select>
+            </td>
+            <td style="padding:8px;">
+              <span style="padding:2px 8px;border-radius:999px;font-size:12px;background:${isBlocked ? '#fef2f2' : '#f0fdf4'};color:${isBlocked ? '#b91c1c' : '#166534'};">
+                ${isBlocked ? 'Đã khóa' : 'Hoạt động'}
+              </span>
+            </td>
+            <td style="padding:8px;">
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                <button type="button" class="secondary user-block-btn" data-email="${escapeHtml(email)}" ${isSelf ? 'disabled' : ''} style="padding:4px 8px;font-size:12px;">
+                  ${isBlocked ? 'Mở khóa' : 'Khóa'}
+                </button>
+                <button type="button" class="secondary user-pw-btn" data-email="${escapeHtml(email)}" style="padding:4px 8px;font-size:12px;">
+                  Đổi MK
+                </button>
+                <button type="button" class="secondary user-del-btn" data-email="${escapeHtml(email)}" ${isSelf ? 'disabled' : ''} style="padding:4px 8px;font-size:12px;color:#b91c1c;border-color:#fca5a5;">
+                  Xóa
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    
+      tbody.querySelectorAll('.user-role-select').forEach(sel => {
+        sel.addEventListener('change', async () => {
+          const email = sel.dataset.email;
+          const role = sel.value;
+          sel.disabled = true;
+          try {
+            const res = await apiPost({ action: 'updateUserRole', email, role });
+            if (!res.ok) {
+              showStatus(res.error || 'Đổi quyền thất bại', true);
+              await loadManagedUsers();
+              return;
+            }
+            showStatus(`Đã cập nhật quyền của ${email} thành ${role}.`);
+            await loadManagedUsers();
+          } catch (err) {
+            showStatus(err.message || 'Lỗi kết nối', true);
+            await loadManagedUsers();
+          }
+        });
+      });
+    
+      tbody.querySelectorAll('.user-block-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const email = btn.dataset.email;
+          btn.disabled = true;
+          try {
+            const res = await apiPost({ action: 'toggleBlockUser', email });
+            if (!res.ok) {
+              btn.disabled = false;
+              showStatus(res.error || 'Thao tác khóa/mở khóa thất bại', true);
+              return;
+            }
+            showStatus(res.status === 'blocked' ? `Đã khóa tài khoản ${email}.` : `Đã mở khóa tài khoản ${email}.`);
+            await loadManagedUsers();
+          } catch (err) {
+            btn.disabled = false;
+            showStatus(err.message || 'Lỗi kết nối', true);
+          }
+        });
+      });
+    
+      tbody.querySelectorAll('.user-pw-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const email = btn.dataset.email;
+          const newPassword = window.prompt(`Nhập mật khẩu mới cho ${email} (tối thiểu 6 ký tự):`);
+          if (newPassword === null) return;
+          if (newPassword.length < 6) {
+            showStatus('Mật khẩu mới phải có tối thiểu 6 ký tự.', true);
+            return;
+          }
+    
+          btn.disabled = true;
+          try {
+            const res = await apiPost({ action: 'adminResetPassword', email, newPassword });
+            btn.disabled = false;
+            if (!res.ok) {
+              showStatus(res.error || 'Đổi mật khẩu thất bại', true);
+              return;
+            }
+            showStatus(`Đã cập nhật mật khẩu cho ${email}.`);
+          } catch (err) {
+            btn.disabled = false;
+            showStatus(err.message || 'Lỗi kết nối', true);
+          }
+        });
+      });
+    
+      tbody.querySelectorAll('.user-del-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const email = btn.dataset.email;
+          if (!window.confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản ${email} không?`)) {
+            return;
+          }
+    
+          btn.disabled = true;
+          try {
+            const res = await apiPost({ action: 'deleteUser', email });
+            if (!res.ok) {
+              btn.disabled = false;
+              showStatus(res.error || 'Xóa tài khoản thất bại', true);
+              return;
+            }
+            showStatus(`Đã xóa tài khoản ${email}.`);
+            await loadManagedUsers();
+          } catch (err) {
+            btn.disabled = false;
+            showStatus(err.message || 'Lỗi kết nối', true);
+          }
+        });
+      });
+    }
+    
+    document.getElementById('reloadUsersBtn').addEventListener('click', loadManagedUsers);
     
   </script>
 </body>
