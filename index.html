@@ -170,6 +170,47 @@
           <button type="button" class="secondary" id="reloadUsersBtn" style="padding:6px 12px;font-size:12px;">Tải lại danh sách</button>
         </div>
 
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+          <h3 style="margin:0;font-size:16px;">Quản lý tài khoản</h3>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="toggleCreateUserBtn" style="padding:6px 12px;font-size:12px;">+ Tạo tài khoản</button>
+            <button type="button" class="secondary" id="reloadUsersBtn" style="padding:6px 12px;font-size:12px;">Tải lại danh sách</button>
+          </div>
+        </div>
+
+        <form id="createUserForm" style="display:none;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:14px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px;">
+            <div>
+              <label style="display:block;font-size:12px;margin-bottom:4px;">Hòm thư nội bộ</label>
+              <input type="email" id="newUserEmail" required placeholder="ten@mhln.com" style="width:100%;padding:7px 9px;" />
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;margin-bottom:4px;">Họ tên</label>
+              <input type="text" id="newUserName" required placeholder="Nguyễn Văn A" style="width:100%;padding:7px 9px;" />
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;margin-bottom:4px;">Bộ phận</label>
+              <input type="text" id="newUserDept" placeholder="Kỹ thuật / Hành chính..." style="width:100%;padding:7px 9px;" />
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;margin-bottom:4px;">Mật khẩu khởi tạo</label>
+              <input type="password" id="newUserPass" required minlength="4" placeholder="Nhập mật khẩu" style="width:100%;padding:7px 9px;" />
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;margin-bottom:4px;">Quyền</label>
+              <select id="newUserRole" style="width:100%;padding:7px 9px;">
+                <option value="user">user</option>
+                <option value="admin">admin</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <button type="submit" id="submitCreateUserBtn" style="padding:6px 14px;font-size:12px;">Lưu tài khoản</button>
+            <button type="button" class="secondary" id="cancelCreateUserBtn" style="padding:6px 12px;font-size:12px;">Hủy</button>
+            <span id="createUserMsg" style="font-size:12px;"></span>
+          </div>
+        </form>
+        
         <div style="overflow-x:auto;">
           <table style="width:100%;border-collapse:collapse;font-size:13px;">
             <thead>
@@ -192,7 +233,7 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbyBp0w8EjDAXs54cn9rtZE93l7dVMN-AVi2Q-doI7fu1XQNBhQtyrsH6IQiUX8VXJvZXw/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwPeNMNltW3sJDXJyPTpY8i9-3zTR1i-swPqMb4mKhopaMDRqEDGAdkCN_IH1hq5cXG9w/exec';
     const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB mỗi tệp
 
     const state = {
@@ -1262,6 +1303,91 @@
     }
     
     document.getElementById('reloadUsersBtn').addEventListener('click', loadManagedUsers);
+
+    const toggleCreateUserBtn = document.getElementById('toggleCreateUserBtn');
+    const cancelCreateUserBtn = document.getElementById('cancelCreateUserBtn');
+    const createUserForm = document.getElementById('createUserForm');
+
+    if (toggleCreateUserBtn && createUserForm) {
+      toggleCreateUserBtn.addEventListener('click', () => {
+        const willShow = createUserForm.style.display === 'none' || !createUserForm.style.display;
+        createUserForm.style.display = willShow ? 'block' : 'none';
+        const msgEl = document.getElementById('createUserMsg');
+        if (msgEl) msgEl.textContent = '';
+        if (willShow) {
+          const emailInput = document.getElementById('newUserEmail');
+          if (emailInput) emailInput.focus();
+        }
+      });
+    }
+
+    if (cancelCreateUserBtn && createUserForm) {
+      cancelCreateUserBtn.addEventListener('click', () => {
+        createUserForm.reset();
+        createUserForm.style.display = 'none';
+        const msgEl = document.getElementById('createUserMsg');
+        if (msgEl) msgEl.textContent = '';
+      });
+    }
+
+    if (createUserForm) {
+      createUserForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const msgEl = document.getElementById('createUserMsg');
+        const submitBtn = document.getElementById('submitCreateUserBtn');
+
+        const email = String(document.getElementById('newUserEmail').value || '').trim().toLowerCase();
+        const name = String(document.getElementById('newUserName').value || '').trim();
+        const dept = String(document.getElementById('newUserDept').value || '').trim();
+        const rawPass = String(document.getElementById('newUserPass').value || '');
+        const role = String(document.getElementById('newUserRole').value || 'user').trim().toLowerCase() === 'admin' ? 'admin' : 'user';
+
+        if (!email || !name || !rawPass) return;
+
+        if (submitBtn) submitBtn.disabled = true;
+        if (msgEl) {
+          msgEl.style.color = '#475569';
+          msgEl.textContent = 'Đang tạo tài khoản...';
+        }
+
+        try {
+          const passwordHash = typeof sha256Hex === 'function' ? await sha256Hex(rawPass) : rawPass;
+          const res = await apiPost({
+            action: 'createUser',
+            email,
+            name,
+            dept,
+            passwordHash,
+            role
+          });
+
+          if (!res || !res.ok) {
+            if (msgEl) {
+              msgEl.style.color = '#dc2626';
+              msgEl.textContent = (res && res.error) || 'Không tạo được tài khoản';
+            }
+            return;
+          }
+
+          if (msgEl) {
+            msgEl.style.color = '#16a34a';
+            msgEl.textContent = 'Đã tạo tài khoản thành công.';
+          }
+          createUserForm.reset();
+          createUserForm.style.display = 'none';
+          if (typeof loadUsers === 'function') {
+            await loadUsers();
+          }
+        } catch (err) {
+          if (msgEl) {
+            msgEl.style.color = '#dc2626';
+            msgEl.textContent = err.message || 'Lỗi kết nối máy chủ';
+          }
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
+      });
+    }
     
   </script>
 </body>
