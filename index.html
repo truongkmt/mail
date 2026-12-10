@@ -1481,8 +1481,6 @@
       tbody.innerHTML = '<tr><td colspan="6" class="empty">Đang tải danh sách tài khoản...</td></tr>';
 
       try {
-        // Dùng apiGet({ action: 'users' }) nếu doGet đã có sẵn nhánh 'users',
-        // hoặc đổi sang apiPost({ action: 'listUsers' }) nếu dùng nhánh POST ở trên.
         const data = await apiGet({ action: 'users' });
         if (!data || !data.ok) {
           tbody.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml((data && data.error) || 'Không tải được danh sách tài khoản')}</td></tr>`;
@@ -1499,22 +1497,6 @@
 
     function loadManagedUsers() {
       return loadUsers();
-    }
-    
-      section.style.display = 'block';
-      tbody.innerHTML = '<tr><td colspan="6" class="empty">Đang tải danh sách tài khoản...</td></tr>';
-    
-      try {
-        const res = await apiPost({ action: 'listUsers' });
-        if (!res.ok) {
-          tbody.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml(res.error || 'Không tải được danh sách')}</td></tr>`;
-          return;
-        }
-        state.managedUsers = res.users || [];
-        renderUsersTable();
-      } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml(err.message || 'Lỗi kết nối')}</td></tr>`;
-      }
     }
     
     function renderUsersTable() {
