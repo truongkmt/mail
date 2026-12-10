@@ -167,7 +167,7 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbydK0oUBdApd2Y_1wSB3ZYsV-RgLJ99CzPtkUF3ZcvrmKvOzLdLqP2Og5FNq5TdL18hZQ/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycby9sZ1tUVM1S7cUMcfCFlprPebENwykyoyc2U8AX5wmcOopMhBkyUu_q-wzzU5PJAMRpA/exec';
     const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB mỗi tệp
 
     const state = {
@@ -221,18 +221,6 @@
       handleAuthFailure(data);
       return data;
     }
-
-    // async function apiPost(bodyObj) {
-    //   const payload = Object.assign({}, bodyObj, state.token && !bodyObj.token ? { token: state.token } : {});
-    //   const res = await fetch(API_URL, {
-    //     method: 'POST',
-    //     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    //     body: JSON.stringify(payload)
-    //   });
-    //   const data = await res.json();
-    //   if (bodyObj.action !== 'login') handleAuthFailure(data);
-    //   return data;
-    // }
 
     async function apiPost(bodyObj) {
     const payload = Object.assign({}, bodyObj, state.token && !bodyObj.token ? { token: state.token } : {});
@@ -291,26 +279,46 @@
       document.getElementById('appView').style.display = 'flex';
       document.getElementById('userInfo').textContent =
         `${state.user.name || state.user.email} (${state.user.email})`;
-      document.getElementById('adminUsersBtn').style.display =
-        state.user.role === 'admin' ? 'flex' : 'none';
+
+      const adminBtn = document.getElementById('adminUsersBtn');
+      const isAdmin = String((state.user && state.user.role) || '').trim().toLowerCase() === 'admin';
+      adminBtn.style.display = isAdmin ? 'flex' : 'none';
+
       loadMailbox();
-      loadUsers();
+      if (isAdmin && typeof loadUsers === 'function') {
+        loadUsers();
+      }
     }
+
+    document.getElementById('adminUsersBtn').addEventListener('click', () => {
+      const section = document.getElementById('adminUsersSection');
+      if (!section) return;
+      const isOpening = section.style.display === 'none' || !section.style.display;
+      section.style.display = isOpening ? 'block' : 'none';
+      if (isOpening && typeof loadUsers === 'function') {
+        loadUsers();
+      }
+    });
 
     function showLogin(errMsg = '') {
       state.user = null;
       state.token = null;
+      state.managedUsers = [];
+      if (state.selectedIds) {
+        state.selectedIds.clear();
+      }
       sessionStorage.removeItem('internal_mail_session');
+
+      const adminSection = document.getElementById('adminUsersSection');
+      const usersTbody = document.getElementById('usersTableBody');
+      if (adminSection) adminSection.style.display = 'none';
+      if (usersTbody) usersTbody.innerHTML = '';
+
       document.getElementById('appView').style.display = 'none';
       document.getElementById('loginView').style.display = 'block';
       document.getElementById('loginErr').textContent = errMsg;
     }
-
-    async function loadUsers() {
-      const data = await apiGet({ action: 'users' });
-      if (data.ok) state.users = data.users || [];
-    }
-
+    
     async function loadMailbox() {
       document.getElementById('msgList').innerHTML = '<div class="empty">Đang tải thư...</div>';
       const data = await apiGet({ action: 'mailbox', email: state.user.email });
@@ -1415,23 +1423,46 @@
         banner.style.display = 'none';
       }, 4000);
     }
-
-    function isAdminUser() {
-      const role = String((state && state.user && state.user.role) || '').trim().toLowerCase();
-      return role === 'admin';
-    }
     
     state.managedUsers = [];
     
-    async function loadManagedUsers() {
+    function isAdminUser() {
+      return String((state && state.user && state.user.role) || '').trim().toLowerCase() === 'admin';
+    }
+
+    async function loadUsers() {
       const section = document.getElementById('adminUsersSection');
       const tbody = document.getElementById('usersTableBody');
       if (!section || !tbody) return;
-    
+
       if (!isAdminUser()) {
         section.style.display = 'none';
         return;
       }
+
+      section.style.display = 'block';
+      tbody.innerHTML = '<tr><td colspan="6" class="empty">Đang tải danh sách tài khoản...</td></tr>';
+
+      try {
+        // Dùng apiGet({ action: 'users' }) nếu doGet đã có sẵn nhánh 'users',
+        // hoặc đổi sang apiPost({ action: 'listUsers' }) nếu dùng nhánh POST ở trên.
+        const data = await apiGet({ action: 'users' });
+        if (!data || !data.ok) {
+          tbody.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml((data && data.error) || 'Không tải được danh sách tài khoản')}</td></tr>`;
+          return;
+        }
+
+        state.users = Array.isArray(data.users) ? data.users : [];
+        state.managedUsers = state.users;
+        renderUsersTable();
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml(err.message || 'Lỗi kết nối máy chủ')}</td></tr>`;
+      }
+    }
+
+    function loadManagedUsers() {
+      return loadUsers();
+    }
     
       section.style.display = 'block';
       tbody.innerHTML = '<tr><td colspan="6" class="empty">Đang tải danh sách tài khoản...</td></tr>';
