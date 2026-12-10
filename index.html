@@ -299,6 +299,22 @@
       return isNaN(d) ? iso : d.toLocaleString('vi-VN', { hour12: false });
     }
 
+    function toggleAdminUsersSection(isAdminTab) {
+      const adminSection = document.getElementById('adminUsersSection');
+      const msgListWrap = document.querySelector('.msg-list-wrap');
+      const readerPane = document.getElementById('readerPane');
+
+      if (adminSection) {
+        adminSection.style.display = isAdminTab ? 'block' : 'none';
+      }
+      if (msgListWrap) {
+        msgListWrap.style.display = isAdminTab ? 'none' : '';
+      }
+      if (readerPane) {
+        readerPane.style.display = isAdminTab ? 'none' : '';
+      }
+    }
+    
     function showApp() {
       document.getElementById('loginView').style.display = 'none';
       document.getElementById('appView').style.display = 'flex';
