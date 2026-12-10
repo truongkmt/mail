@@ -163,6 +163,31 @@
       <section id="readerPane" class="reader">
         <div class="empty">Chọn một thư để xem nội dung hoặc bấm "+ Soạn thư".</div>
       </section>
+
+      <section id="adminUsersSection" class="reader" style="display:none;flex:1;overflow-y:auto;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+          <h3 style="margin:0;font-size:16px;">Quản lý tài khoản</h3>
+          <button type="button" class="secondary" id="reloadUsersBtn" style="padding:6px 12px;font-size:12px;">Tải lại danh sách</button>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+            <thead>
+              <tr style="border-bottom:1px solid var(--border);text-align:left;background:#f8fafc;">
+                <th style="padding:8px;">Email</th>
+                <th style="padding:8px;">Họ tên</th>
+                <th style="padding:8px;">Bộ phận</th>
+                <th style="padding:8px;">Quyền</th>
+                <th style="padding:8px;">Trạng thái</th>
+                <th style="padding:8px;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody">
+              <tr><td colspan="6" class="empty">Đang tải danh sách tài khoản...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -1198,31 +1223,7 @@
             <button type="submit" id="createUserBtn">Tạo tài khoản</button>
             <div id="createUserMsg" class="err"></div>
           </form>
-        </div>
-        <div id="adminUsersSection" class="card" style="display:none;margin-top:14px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-          <h3 style="margin:0;font-size:15px;">Quản lý tài khoản</h3>
-          <button type="button" id="reloadUsersBtn" class="secondary" style="padding:5px 10px;font-size:12px;">Tải lại danh sách</button>
-        </div>
-      
-        <div style="overflow-x:auto;">
-          <table style="width:100%;border-collapse:collapse;font-size:13px;">
-            <thead>
-              <tr style="border-bottom:1px solid var(--border);text-align:left;background:#f8fafc;">
-                <th style="padding:8px;">Email</th>
-                <th style="padding:8px;">Họ tên</th>
-                <th style="padding:8px;">Bộ phận</th>
-                <th style="padding:8px;">Quyền</th>
-                <th style="padding:8px;">Trạng thái</th>
-                <th style="padding:8px;">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody id="usersTableBody">
-              <tr><td colspan="6" class="empty">Đang tải danh sách tài khoản...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+        </div>        
       `;
 
       document.getElementById('createUserForm').addEventListener('submit', async (e) => {
