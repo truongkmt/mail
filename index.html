@@ -464,17 +464,33 @@
       document.getElementById('loginErr').textContent = errMsg;
     }
     
-    async function loadMailbox() {
-      document.getElementById('msgList').innerHTML = '<div class="empty">Đang tải thư...</div>';
+   async function loadMailbox() {
+      const listEl =
+        document.getElementById('msgList') ||
+        document.querySelector('.msg-list-wrap') ||
+        document.getElementById('mailList') ||
+        document.getElementById('draftsList');
+    
+      if (listEl) {
+        listEl.innerHTML = '<div class="empty">Đang tải thư...</div>';
+      }
+    
       const data = await apiGet({ action: 'mailbox', email: state.user.email });
-      if (!data.ok) {
-        document.getElementById('msgList').innerHTML = `<div class="empty">${escapeHtml(data.error)}</div>`;
+      if (!data || !data.ok) {
+        if (listEl) {
+          listEl.innerHTML = `<div class="empty">${escapeHtml((data && data.error) || 'Không tải được hộp thư')}</div>`;
+        }
         return;
       }
+    
       state.inbox = data.inbox || [];
       state.sent = data.sent || [];
-      updateUnreadBadge();
-      renderList();
+      if (typeof updateUnreadBadge === 'function') {
+        updateUnreadBadge();
+      }
+      if (typeof renderList === 'function') {
+        renderList();
+      }
     }
 
     function updateUnreadBadge() {
@@ -883,21 +899,27 @@
           }
       
           window.isDraftsTabActive = false;
+          window.currentDraftId = null;
           if (typeof state !== 'undefined' && state) {
             state.composing = false;
             if (state.tab === 'drafts') state.tab = 'sent';
           }
-      
+          
           const paneEl =
             (typeof readerPane !== 'undefined' && readerPane) ||
             document.getElementById('readerPane');
           if (paneEl) {
             paneEl.innerHTML = '';
           }
-      
-          if (typeof loadMailbox === 'function') {
-            await loadMailbox();
+          
+          try {
+            if (typeof loadMailbox === 'function') {
+              await loadMailbox();
+            }
+          } catch (reloadErr) {
+            console.warn('Lỗi khi tải lại hộp thư:', reloadErr);
           }
+          
           if (typeof showStatus === 'function') {
             showStatus(successMsg);
           }
