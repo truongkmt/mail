@@ -1785,6 +1785,28 @@
   });
 
   window.loadDrafts = loadDrafts;
+  document.addEventListener('click', (e) => {
+    const target = e.target && e.target.closest
+      ? e.target.closest('[data-folder="drafts"], [data-tab="drafts"], #draftsTab, #btnDrafts')
+      : null;
+  
+    const matchedText = !target && e.target && e.target.closest
+      ? [...document.querySelectorAll('button, a, [role="tab"]')].find(el => {
+          const txt = String(el.textContent || '').trim().toLowerCase();
+          return txt === 'thư nháp' || txt.startsWith('thư nháp ');
+        })
+      : null;
+  
+    const draftTabBtn = target || (matchedText && matchedText.contains(e.target) ? matchedText : null);
+    if (!draftTabBtn) return;
+  
+    if (typeof window.loadDrafts === 'function') {
+      window.loadDrafts();
+      setTimeout(() => {
+        if (typeof window.loadDrafts === 'function') window.loadDrafts();
+      }, 250);
+    }
+  });
   window.resetActiveDraftId = () => { activeDraftId = ''; };
 })();
   
