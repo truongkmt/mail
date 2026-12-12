@@ -230,7 +230,7 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbz3qi2O_KgsjEl2qtbWVz0501Bz71ws8v2df9tMKO-ukdCNzzBTQlRiY_6Gx876hiMxqw/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzj0fi8SkMfMjVX3l9w6C3hJt6HlbAqHRYF_SRbsk79S1J1QBLFKHsNQe448Rkkm5MRWw/exec';
     const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB mỗi tệp
 
     const state = {
@@ -1721,29 +1721,31 @@
     if (typeof apiPost !== 'function') return;
     const listEl = document.getElementById('draftsList') || document.getElementById('mailList');
     if (!listEl) return;
-
+  
     try {
       const res = await apiPost({ action: 'getDrafts' });
       if (!res || !res.ok || !Array.isArray(res.drafts)) return;
-
+  
       if (res.drafts.length === 0) {
         listEl.innerHTML = '<div style="padding:16px;color:#64748b;text-align:center;">Chưa có thư nháp nào.</div>';
         return;
       }
-
+  
       listEl.innerHTML = res.drafts.map((d) => {
-        const safeTo = typeof escapeHtml === 'function' ? escapeHtml(d.to || '(Chưa có người nhận)') : (d.to || '(Chưa có người nhận)');
-        const safeSubject = typeof escapeHtml === 'function' ? escapeHtml(d.subject || '(Không tiêu đề)') : (d.subject || '(Không tiêu đề)');
-        const safeSnippet = typeof escapeHtml === 'function' ? escapeHtml(String(d.body || '').slice(0, 80)) : String(d.body || '').slice(0, 80);
+        const esc = typeof escapeHtml === 'function' ? escapeHtml : (v) => String(v || '');
+        const safeTo = esc(d.to || '(Chưa có người nhận)');
+        const safeCc = String(d.cc || '').trim() ? ` · Cc: ${esc(String(d.cc).trim())}` : '';
+        const safeSubject = esc(d.subject || '(Không tiêu đề)');
+        const safeSnippet = esc(String(d.body || '').slice(0, 80));
         const rawJson = encodeURIComponent(JSON.stringify(d));
-
+  
         return `
           <div class="draft-item" data-draft="${rawJson}" style="padding:10px 12px;border-bottom:1px solid #e2e8f0;cursor:pointer;background:#fff;">
             <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:#0f172a;">
               <span>${safeSubject}</span>
-              <button type="button" class="delete-draft-btn" data-id="${escapeHtml ? escapeHtml(d.id) : d.id}" style="padding:2px 8px;font-size:11px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:4px;cursor:pointer;">Xóa</button>
+              <button type="button" class="delete-draft-btn" data-id="${esc(d.id)}" style="padding:2px 8px;font-size:11px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:4px;cursor:pointer;">Xóa</button>
             </div>
-            <div style="font-size:12px;color:#475569;margin-top:2px;">Đến: ${safeTo}</div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;">Đến: ${safeTo}${safeCc}</div>
             <div style="font-size:12px;color:#64748b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${safeSnippet}</div>
           </div>
         `;
