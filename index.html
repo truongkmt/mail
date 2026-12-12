@@ -829,46 +829,83 @@
         e.preventDefault();
         const btn = document.getElementById('sendMailBtn');
         const msgEl = document.getElementById('composeMsg');
-        msgEl.style.color = '#b91c1c';
-        msgEl.textContent = 'Đang gửi thư...';
-        btn.disabled = true;
-
+      
+        if (msgEl) {
+          msgEl.style.color = '#b91c1c';
+          msgEl.textContent = 'Đang gửi thư...';
+        }
+        if (btn) btn.disabled = true;
+      
         try {
           const filesInput = document.getElementById('compFiles');
-          const newAttachments = await readFilesAsBase64(filesInput.files);
-
+          const newAttachments =
+            filesInput && typeof readFilesAsBase64 === 'function'
+              ? await readFilesAsBase64(filesInput.files)
+              : [];
+      
+          const toVal = (document.getElementById('compTo')?.value || '').trim();
+          const ccVal = (document.getElementById('compCc')?.value || '').trim();
+          const subVal = (document.getElementById('compSubject')?.value || '').trim();
+          const bodyVal = document.getElementById('compBody')?.value || '';
+      
           const res = await apiPost({
             action: 'send',
-            to: document.getElementById('compTo').value,
-            cc: document.getElementById('compCc').value,
-            subject: document.getElementById('compSubject').value,
-            body: document.getElementById('compBody').value,
-            forwardedAttachments: forwardedFiles,
+            to: toVal,
+            cc: ccVal,
+            subject: subVal,
+            body: bodyVal,
+            forwardedAttachments: typeof forwardedFiles !== 'undefined' ? forwardedFiles : [],
             attachments: newAttachments
           });
-
-          btn.disabled = false;
-          if (!res.ok) {
-            const errText = res.error || 'Gửi thư thất bại';
-            msgEl.textContent = errText;
-            showStatus(errText, true);
+      
+          if (btn) btn.disabled = false;
+          if (!res || !res.ok) {
+            const errText = (res && res.error) || 'Gửi thư thất bại';
+            if (msgEl) msgEl.textContent = errText;
+            if (typeof showStatus === 'function') showStatus(errText, true);
             return;
           }
-
-          const totalAttachments = forwardedFiles.length + newAttachments.length;
-          const successMsg = totalAttachments > 0
-            ? `Đã gửi thư thành công (kèm ${totalAttachments} tệp đính kèm).`
-            : 'Đã gửi thư thành công.';
-
-          state.composing = false;
-          readerPane.innerHTML = '';
-          await loadMailbox();
-          showStatus(successMsg);
+      
+          const attCount =
+            (typeof forwardedFiles !== 'undefined' ? forwardedFiles.length : 0) +
+            newAttachments.length;
+          const successMsg =
+            attCount > 0
+              ? `Đã gửi thư thành công (kèm ${attCount} tệp đính kèm).`
+              : 'Đã gửi thư thành công.';
+      
+          // Nếu gửi từ một bản nháp đang mở thì xóa bản nháp đó
+          if (window.currentDraftId && typeof apiPost === 'function') {
+            try {
+              await apiPost({ action: 'deleteDraft', id: window.currentDraftId });
+            } catch (_) {}
+            window.currentDraftId = null;
+          }
+      
+          window.isDraftsTabActive = false;
+          if (typeof state !== 'undefined' && state) {
+            state.composing = false;
+            if (state.tab === 'drafts') state.tab = 'sent';
+          }
+      
+          const paneEl =
+            (typeof readerPane !== 'undefined' && readerPane) ||
+            document.getElementById('readerPane');
+          if (paneEl) {
+            paneEl.innerHTML = '';
+          }
+      
+          if (typeof loadMailbox === 'function') {
+            await loadMailbox();
+          }
+          if (typeof showStatus === 'function') {
+            showStatus(successMsg);
+          }
         } catch (err) {
-          const errText = err.message || 'Lỗi khi đọc tệp đính kèm';
-          btn.disabled = false;
-          msgEl.textContent = errText;
-          showStatus(errText, true);
+          const errText = (err && err.message) || 'Lỗi khi đọc tệp đính kèm';
+          if (btn) btn.disabled = false;
+          if (msgEl) msgEl.textContent = errText;
+          if (typeof showStatus === 'function') showStatus(errText, true);
         }
       });
     } // <--- Dấu } đóng hàm renderCompose
