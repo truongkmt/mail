@@ -986,18 +986,39 @@
     }
     
     function renderCreateUser() {
-      state.composing = false;
-      state.selectedId = null;
-      document.getElementById('msgList').innerHTML =
-        '<div class="empty">Tạo tài khoản nhân viên mới. Mật khẩu sẽ được băm SHA-256 ở máy chủ Apps Script.</div>';
-
-      document.getElementById('readerPane').innerHTML = `
+      window.isDraftsTabActive = false;
+      if (typeof state !== 'undefined' && state) {
+        state.composing = false;
+        state.selectedId = null;
+      }
+    
+      const listEl =
+        document.getElementById('msgList') ||
+        (typeof getMailListContainer === 'function' ? getMailListContainer() : null) ||
+        document.querySelector('.msg-list-wrap') ||
+        document.getElementById('mailList') ||
+        document.getElementById('draftsList');
+    
+      if (listEl) {
+        listEl.style.display = '';
+        listEl.innerHTML =
+          '<div class="empty">Tạo tài khoản nhân viên mới. Mật khẩu sẽ được băm SHA-256 ở máy chủ Apps Script.</div>';
+      }
+    
+      const paneEl =
+        (typeof readerPane !== 'undefined' && readerPane) ||
+        document.getElementById('readerPane');
+    
+      if (!paneEl) return;
+      paneEl.style.display = '';
+    
+      paneEl.innerHTML = `
         <div class="card">
           <h3 style="margin:0 0 14px">Tạo tài khoản Thư Điện Tử</h3>
           <form id="createUserForm">
             <div class="field">
               <label>Hòm Thư Điện Tử</label>
-              <input type="email" id="newEmail" required placeholder="nhanvien@c@mhln.com" />
+              <input type="email" id="newEmail" required placeholder="nhanvien@mhln.com" />
             </div>
             <div class="field">
               <label>Họ và tên</label>
@@ -1021,42 +1042,56 @@
             <button type="submit" id="createUserBtn">Tạo tài khoản</button>
             <div id="createUserMsg" class="err"></div>
           </form>
-        </div>        
+        </div>
       `;
-
-      document.getElementById('createUserForm').addEventListener('submit', async (e) => {
+    
+      const formEl = document.getElementById('createUserForm');
+      if (!formEl) return;
+    
+      formEl.addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = document.getElementById('createUserBtn');
         const msgEl = document.getElementById('createUserMsg');
-        const emailVal = document.getElementById('newEmail').value.trim().toLowerCase();
-
-        msgEl.style.color = '#b91c1c';
+        const emailVal = (document.getElementById('newEmail')?.value || '').trim().toLowerCase();
+    
+        if (msgEl) msgEl.style.color = '#b91c1c';
         if (!/^[a-z0-9._-]+@mhln\.com$/.test(emailVal)) {
-          msgEl.textContent = 'Email bắt buộc phải kết thúc bằng @mhln.com (chỉ gồm chữ thường, số, dấu chấm, gạch dưới, gạch ngang).';
+          if (msgEl) {
+            msgEl.textContent = 'Email bắt buộc phải kết thúc bằng @mhln.com (chỉ gồm chữ thường, số, dấu chấm, gạch dưới, gạch ngang).';
+          }
           return;
         }
-
-        msgEl.textContent = 'Đang tạo tài khoản...';
-        btn.disabled = true;
-
-        const res = await apiPost({
-          action: 'createUser',
-          email: emailVal,
-          name: document.getElementById('newName').value.trim(),
-          dept: document.getElementById('newDept').value.trim(),
-          password: document.getElementById('newPass').value,
-          role: document.getElementById('newRole').value
-        });
-
-        btn.disabled = false;
-        if (!res.ok) {
-          msgEl.textContent = res.error || 'Tạo tài khoản thất bại';
-          return;
+    
+        if (msgEl) msgEl.textContent = 'Đang tạo tài khoản...';
+        if (btn) btn.disabled = true;
+    
+        try {
+          const res = await apiPost({
+            action: 'createUser',
+            email: emailVal,
+            name: (document.getElementById('newName')?.value || '').trim(),
+            dept: (document.getElementById('newDept')?.value || '').trim(),
+            password: document.getElementById('newPass')?.value || '',
+            role: document.getElementById('newRole')?.value || 'user'
+          });
+    
+          if (btn) btn.disabled = false;
+          if (!res || !res.ok) {
+            if (msgEl) msgEl.textContent = (res && res.error) || 'Tạo tài khoản thất bại';
+            return;
+          }
+    
+          if (msgEl) {
+            msgEl.style.color = '#15803d';
+            msgEl.textContent = `Đã tạo tài khoản ${res.user && res.user.email ? res.user.email : emailVal}`;
+          }
+          if (typeof renderAdminUsers === 'function') {
+            await renderAdminUsers();
+          }
+        } catch (err) {
+          if (btn) btn.disabled = false;
+          if (msgEl) msgEl.textContent = err.message || 'Lỗi kết nối máy chủ';
         }
-
-        msgEl.style.color = '#15803d';
-        msgEl.textContent = `Đã tạo tài khoản ${res.user.email}`;
-        await renderAdminUsers();
       });
     }
 
