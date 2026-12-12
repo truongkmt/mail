@@ -1741,6 +1741,7 @@
   }
   
   async function loadDrafts() {
+    if (window.isDraftsTabActive === false) return;    
     if (typeof apiPost !== 'function') return;
     const listEl = getMailListContainer();
     if (!listEl) return;
@@ -1809,138 +1810,75 @@
   });
 
   window.loadDrafts = loadDrafts;
+  window.isDraftsTabActive = window.isDraftsTabActive || false;
+
   document.addEventListener('click', (e) => {
-    const target = e.target && e.target.closest
-      ? e.target.closest('[data-folder="drafts"], [data-tab="drafts"], #draftsTab, #btnDrafts')
+    const btn = e.target && e.target.closest
+      ? e.target.closest('button, a, [role="tab"], [data-folder], [data-tab]')
       : null;
+    if (!btn) return;
   
-    const matchedText = !target && e.target && e.target.closest
-      ? [...document.querySelectorAll('button, a, [role="tab"]')].find(el => {
-          const txt = String(el.textContent || '').trim().toLowerCase();
-          return txt === 'thư nháp' || txt.startsWith('thư nháp ');
-        })
-      : null;
+    const folderAttr = String(
+      btn.getAttribute('data-folder') ||
+      btn.getAttribute('data-tab') ||
+      btn.dataset.folder ||
+      btn.dataset.tab ||
+      ''
+    ).toLowerCase();
   
-    const draftTabBtn = target || (matchedText && matchedText.contains(e.target) ? matchedText : null);
-    if (!draftTabBtn) return;
+    const idOrClass = `${btn.id || ''} ${btn.className || ''}`.toLowerCase();
+    const label = String(btn.textContent || '').trim().toLowerCase();
   
-    if (typeof window.loadDrafts === 'function') {
-      window.loadDrafts();
-      setTimeout(() => {
-        if (typeof window.loadDrafts === 'function') window.loadDrafts();
-      }, 250);
+    const isDraftsBtn =
+      folderAttr === 'drafts' ||
+      idOrClass.includes('draft') ||
+      label === 'thư nháp' ||
+      label.startsWith('thư nháp ');
+  
+    const isInboxBtn =
+      folderAttr === 'inbox' ||
+      idOrClass.includes('inbox') ||
+      label.includes('hộp thư đến') ||
+      label === 'hộp thư';
+  
+    const isSentBtn =
+      folderAttr === 'sent' ||
+      idOrClass.includes('sent') ||
+      label.includes('đã gửi');
+  
+    if (isDraftsBtn) {
+      window.isDraftsTabActive = true;
+      if (typeof state !== 'undefined' && state) state.tab = 'drafts';
+      if (typeof window.loadDrafts === 'function') {
+        window.loadDrafts();
+        setTimeout(() => {
+          if (window.isDraftsTabActive && typeof window.loadDrafts === 'function') {
+            window.loadDrafts();
+          }
+        }, 250);
+      }
+      return;
     }
-  });
+  
+    if (isInboxBtn || isSentBtn) {
+      window.isDraftsTabActive = false;
+      if (typeof state !== 'undefined' && state) {
+        state.tab = isInboxBtn ? 'inbox' : 'sent';
+      }
+      if (typeof renderList === 'function') {
+        renderList();
+      }
+      if (typeof loadMailbox === 'function') {
+        loadMailbox();
+      }
+    }
+  }, true);
+  
   window.resetActiveDraftId = () => { activeDraftId = ''; };
 })();
   
 </script>
   
-<!-- <script>
-  (function () {
-    let chatTimer = null;
-
-    function renderChatMessages(list = []) {
-      const messagesEl = document.getElementById('chatMessages');
-      if (!messagesEl) return;
-
-      if (!Array.isArray(list) || list.length === 0) {
-        messagesEl.innerHTML = '<div style="color:#64748b;text-align:center;padding:16px 0;">Chưa có tin nhắn nào.</div>';
-        return;
-      }
-
-      const myEmail = String((typeof state !== 'undefined' && state.user && state.user.email) || '').trim().toLowerCase();
-      messagesEl.innerHTML = list.map((m) => {
-        const sender = String(m.sender || '').trim().toLowerCase();
-        const isMine = sender && sender === myEmail;
-        const safeSender = typeof escapeHtml === 'function' ? escapeHtml(m.sender || '') : String(m.sender || '');
-        const safeText = typeof escapeHtml === 'function' ? escapeHtml(m.text || '') : String(m.text || '');
-
-        return `
-          <div style="align-self:${isMine ? 'flex-end' : 'flex-start'};max-width:82%;background:${isMine ? '#dbeafe' : '#ffffff'};border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;">
-            <div style="font-size:11px;color:#475569;margin-bottom:2px;">${safeSender}</div>
-            <div style="word-break:break-word;color:#0f172a;">${safeText}</div>
-          </div>
-        `;
-      }).join('');
-
-      messagesEl.scrollTop = messagesEl.scrollHeight;
-    }
-
-    async function loadChatMessages() {
-      if (typeof state === 'undefined' || !state.token || typeof apiPost !== 'function') return;
-      try {
-        const res = await apiPost({ action: 'getChats' });
-        if (res && res.ok && Array.isArray(res.messages)) {
-          renderChatMessages(res.messages);
-        }
-      } catch (_) {}
-    }
-
-    // document.addEventListener('click', async (e) => {
-    //   const btn = e.target && e.target.closest ? e.target.closest('#chatToggleBtn') : null;
-    //   if (!btn) return;
-
-    //   const panel = document.getElementById('chatPanel');
-    //   const icon = document.getElementById('chatToggleIcon');
-    //   const inputEl = document.getElementById('chatInput');
-    //   if (!panel) return;
-
-    //   const willOpen = panel.style.display !== 'block';
-    //   panel.style.display = willOpen ? 'block' : 'none';
-    //   if (icon) icon.textContent = willOpen ? '−' : '+';
-
-    //   if (willOpen) {
-    //     await loadChatMessages();
-    //     if (inputEl) inputEl.focus();
-    //     clearInterval(chatTimer);
-    //     chatTimer = setInterval(loadChatMessages, 8000);
-    //   } else {
-    //     clearInterval(chatTimer);
-    //   }
-    // });
-    
-    document.addEventListener('click', async (e) => {
-      const closeBtn = e.target && e.target.closest ? e.target.closest('#chatCloseBtn') : null;
-      const toggleBtn = e.target && e.target.closest ? e.target.closest('#chatToggleBtn') : null;
-      if (!closeBtn && !toggleBtn) return;
-    
-      const panel = document.getElementById('chatPanel');
-      const inputEl = document.getElementById('chatInput');
-      if (!panel) return;
-    
-      const willOpen = closeBtn ? false : panel.style.display !== 'block';
-      panel.style.display = willOpen ? 'block' : 'none';
-    
-      if (willOpen) {
-        await loadChatMessages();
-        if (inputEl) inputEl.focus();
-        clearInterval(chatTimer);
-        chatTimer = setInterval(loadChatMessages, 8000);
-      } else {
-        clearInterval(chatTimer);
-      }
-    });
-    
-    document.addEventListener('submit', async (e) => {
-      const form = e.target && e.target.closest ? e.target.closest('#chatForm') : null;
-      if (!form) return;
-
-      e.preventDefault();
-      const inputEl = document.getElementById('chatInput');
-      const text = inputEl ? String(inputEl.value || '').trim() : '';
-      if (!text || typeof apiPost !== 'function') return;
-
-      inputEl.value = '';
-      try {
-        const res = await apiPost({ action: 'sendChat', text });
-        if (res && res.ok) {
-          await loadChatMessages();
-        }
-      } catch (_) {}
-    });
-  })();
-</script> -->
   
 </body>
 </html>
