@@ -1728,6 +1728,9 @@
     
   async function loadDrafts() {
     if (typeof apiPost !== 'function') return;
+    const listEl = getMailListContainer();
+    if (!listEl) return;
+    listEl.style.display = '';
     const listEl = document.getElementById('draftsList') || document.getElementById('mailList');
     if (!listEl) return;
   
