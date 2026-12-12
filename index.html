@@ -483,14 +483,28 @@
     }
 
     function renderList() {
-      const listEl = document.getElementById('msgList');
+      const isDraftsView = state.tab === 'drafts' || Boolean(window.isDraftsTabActive);
+      if (isDraftsView) {
+        if (typeof window.loadDrafts === 'function') {
+          window.loadDrafts();
+        }
+        return;
+      }
+    
+      const listEl =
+        document.querySelector('.msg-list-wrap') ||
+        document.getElementById('mailList') ||
+        document.getElementById('draftsList') ||
+        (typeof msgListEl !== 'undefined' ? msgListEl : null);
+    
+      if (!listEl) return;
       if (!state.selectedIds) {
         state.selectedIds = new Set();
       }
-
+    
       const baseItems = state.tab === 'inbox' ? state.inbox : state.sent;
       const q = String(state.searchQuery || '').trim().toLowerCase();
-
+    
       const items = q
         ? baseItems.filter(m =>
             String(m.subject || '').toLowerCase().includes(q) ||
@@ -500,7 +514,7 @@
             String(m.ccEmail || '').toLowerCase().includes(q)
           )
         : baseItems;
-
+    
       if (!items.length) {
         const emptyText = q
           ? 'Không tìm thấy thư khớp từ khóa.'
@@ -508,10 +522,10 @@
         listEl.innerHTML = `<div class="empty">${escapeHtml(emptyText)}</div>`;
         return;
       }
-
+    
       const selectedCount = items.filter(m => state.selectedIds.has(String(m.id))).length;
       const allChecked = items.length > 0 && selectedCount === items.length;
-
+    
       const bulkBarHtml = `
         <div id="bulkBar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-bottom:1px solid var(--border);background:#f8fafc;font-size:12px;">
           <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;">
@@ -526,7 +540,7 @@
           ` : ''}
         </div>
       `;
-
+    
       const rowsHtml = items.map(m => {
         const idStr = String(m.id);
         const isChecked = state.selectedIds.has(idStr);
@@ -534,7 +548,7 @@
         const isActive = !state.composing && state.selectedId === m.id;
         const peer = state.tab === 'inbox' ? `Từ: ${m.fromEmail}` : `Đến: ${m.toEmail}`;
         const hasAtt = Array.isArray(m.attachments) && m.attachments.length > 0 ? ' [Đính kèm]' : '';
-
+    
         return `
           <div class="msg-item ${isUnread ? 'unread' : ''} ${isActive ? 'active' : ''}" data-id="${escapeHtml(m.id)}" style="display:flex;align-items:flex-start;gap:8px;">
             <input
@@ -555,13 +569,13 @@
           </div>
         `;
       }).join('');
-
+    
       listEl.innerHTML = bulkBarHtml + rowsHtml;
-
+    
       listEl.querySelectorAll('.msg-item').forEach(el => {
         el.addEventListener('click', () => openMessage(el.dataset.id));
       });
-
+    
       const selectAllCb = document.getElementById('selectAllMsgsCb');
       if (selectAllCb) {
         selectAllCb.addEventListener('change', () => {
@@ -573,7 +587,7 @@
           renderList();
         });
       }
-
+    
       listEl.querySelectorAll('.msg-select-cb').forEach(cb => {
         cb.addEventListener('click', (e) => e.stopPropagation());
         cb.addEventListener('change', () => {
@@ -586,7 +600,7 @@
           renderList();
         });
       });
-
+    
       const clearBtn = document.getElementById('clearSelectionBtn');
       if (clearBtn) {
         clearBtn.addEventListener('click', () => {
@@ -594,7 +608,7 @@
           renderList();
         });
       }
-
+    
       const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
       if (bulkDeleteBtn) {
         bulkDeleteBtn.addEventListener('click', async () => {
@@ -603,7 +617,7 @@
           if (!window.confirm(`Bạn có chắc muốn xóa ${ids.length} thư đã chọn không?`)) {
             return;
           }
-
+    
           bulkDeleteBtn.disabled = true;
           try {
             const res = await apiPost({
@@ -611,19 +625,19 @@
               ids: ids,
               folder: state.tab || 'inbox'
             });
-
+    
             if (!res.ok) {
               bulkDeleteBtn.disabled = false;
               showStatus(res.error || 'Xóa hàng loạt thất bại', true);
               return;
             }
-
+    
             if (state.selectedId && state.selectedIds.has(String(state.selectedId))) {
               state.selectedId = null;
               const readerPane = document.getElementById('readerPane');
               if (readerPane) readerPane.innerHTML = '';
             }
-
+    
             state.selectedIds.clear();
             await loadMailbox();
             showStatus(`Đã xóa ${res.deletedCount || ids.length} thư.`);
