@@ -1649,30 +1649,35 @@
   (() => {
   let activeDraftId = '';
 
+  function getComposeFields() {
+    return {
+      toEl: document.getElementById('compTo'),
+      ccEl: document.getElementById('compCc'),
+      subjectEl: document.getElementById('compSubject'),
+      bodyEl: document.getElementById('compBody')
+    };
+  }
+  
   function getComposeValues() {
-    const toEl = document.getElementById('composeTo') || document.querySelector('[name="to"]');
-    const subjectEl = document.getElementById('composeSubject') || document.querySelector('[name="subject"]');
-    const bodyEl = document.getElementById('composeBody') || document.querySelector('[name="body"]');
-
+    const { toEl, ccEl, subjectEl, bodyEl } = getComposeFields();
     return {
       id: activeDraftId,
       to: toEl ? String(toEl.value || '').trim() : '',
+      cc: ccEl ? String(ccEl.value || '').trim() : '',
       subject: subjectEl ? String(subjectEl.value || '').trim() : '',
       body: bodyEl ? String(bodyEl.value || '') : ''
     };
   }
-
+  
   function setComposeValues(draft = {}) {
-    const toEl = document.getElementById('composeTo') || document.querySelector('[name="to"]');
-    const subjectEl = document.getElementById('composeSubject') || document.querySelector('[name="subject"]');
-    const bodyEl = document.getElementById('composeBody') || document.querySelector('[name="body"]');
-
+    const { toEl, ccEl, subjectEl, bodyEl } = getComposeFields();
     activeDraftId = draft.id ? String(draft.id) : '';
     if (toEl) toEl.value = draft.to || '';
+    if (ccEl) ccEl.value = draft.cc || '';
     if (subjectEl) subjectEl.value = draft.subject || '';
     if (bodyEl) bodyEl.value = draft.body || '';
   }
-
+  
   function setDraftStatus(text, isError = false) {
     const statusEl = document.getElementById('draftStatusText');
     if (!statusEl) return;
