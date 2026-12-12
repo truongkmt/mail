@@ -1060,13 +1060,40 @@
       });
     }
 
-    function renderChangePassword() {
-      state.composing = false;
-      state.selectedId = null;
-      document.getElementById('msgList').innerHTML =
-        '<div class="empty">Đổi mật khẩu cho tài khoản hiện tại.</div>';
-
-      document.getElementById('readerPane').innerHTML = `
+   function renderChangePassword() {
+      window.isDraftsTabActive = false;
+      if (typeof state !== 'undefined' && state) {
+        state.tab = 'password';
+        state.composing = false;
+        state.selectedId = null;
+      }
+    
+      const adminSec =
+        document.getElementById('adminUsersSection') ||
+        document.querySelector('[data-section="admin-users"], .admin-users-wrap');
+      if (adminSec) {
+        adminSec.style.display = 'none';
+      }
+    
+      const listEl =
+        document.getElementById('msgList') ||
+        document.querySelector('.msg-list-wrap') ||
+        document.getElementById('mailList') ||
+        document.getElementById('draftsList');
+    
+      if (listEl) {
+        listEl.style.display = '';
+        listEl.innerHTML = '<div class="empty">Đổi mật khẩu cho tài khoản hiện tại.</div>';
+      }
+    
+      const paneEl =
+        (typeof readerPane !== 'undefined' && readerPane) ||
+        document.getElementById('readerPane');
+    
+      if (!paneEl) return;
+      paneEl.style.display = '';
+    
+      paneEl.innerHTML = `
         <div class="card">
           <h3 style="margin:0 0 14px">Đổi mật khẩu</h3>
           <form id="changePassForm">
@@ -1087,39 +1114,49 @@
           </form>
         </div>
       `;
-      
-      document.getElementById('changePassForm').addEventListener('submit', async (e) => {
+    
+      const formEl = document.getElementById('changePassForm');
+      if (!formEl) return;
+    
+      formEl.addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = document.getElementById('changePassBtn');
         const msgEl = document.getElementById('changePassMsg');
-        const currentPassword = document.getElementById('curPass').value;
-        const newPassword = document.getElementById('newPassInput').value;
-        const confirmPassword = document.getElementById('confirmPassInput').value;
-
-        msgEl.style.color = '#b91c1c';
+        const currentPassword = document.getElementById('curPass')?.value || '';
+        const newPassword = document.getElementById('newPassInput')?.value || '';
+        const confirmPassword = document.getElementById('confirmPassInput')?.value || '';
+    
+        if (msgEl) msgEl.style.color = '#b91c1c';
         if (newPassword !== confirmPassword) {
-          msgEl.textContent = 'Mật khẩu mới nhập lại không khớp';
+          if (msgEl) msgEl.textContent = 'Mật khẩu mới nhập lại không khớp';
           return;
         }
-
-        btn.disabled = true;
-        msgEl.textContent = 'Đang cập nhật...';
-
-        const res = await apiPost({
-          action: 'changePassword',
-          currentPassword,
-          newPassword
-        });
-
-        btn.disabled = false;
-        if (!res.ok) {
-          msgEl.textContent = res.error || 'Đổi mật khẩu thất bại';
-          return;
+    
+        if (btn) btn.disabled = true;
+        if (msgEl) msgEl.textContent = 'Đang cập nhật...';
+    
+        try {
+          const res = await apiPost({
+            action: 'changePassword',
+            currentPassword,
+            newPassword
+          });
+    
+          if (btn) btn.disabled = false;
+          if (!res || !res.ok) {
+            if (msgEl) msgEl.textContent = (res && res.error) || 'Đổi mật khẩu thất bại';
+            return;
+          }
+    
+          if (msgEl) {
+            msgEl.style.color = '#15803d';
+            msgEl.textContent = res.message || 'Đổi mật khẩu thành công';
+          }
+          e.target.reset();
+        } catch (err) {
+          if (btn) btn.disabled = false;
+          if (msgEl) msgEl.textContent = err.message || 'Lỗi kết nối máy chủ';
         }
-
-        msgEl.style.color = '#15803d';
-        msgEl.textContent = res.message || 'Đổi mật khẩu thành công';
-        e.target.reset();
       });
     }
 
@@ -1156,8 +1193,10 @@
         state.tab = btn.dataset.tab;
         state.composing = false;
         state.selectedId = null;
+        window.isDraftsTabActive = state.tab === 'drafts';
+    
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
-
+    
         if (state.tab === 'adminUsers') {
           renderCreateUser();
           return;
@@ -1166,8 +1205,13 @@
           renderChangePassword();
           return;
         }
-
-        document.getElementById('readerPane').innerHTML = '<div class="empty">Chọn một thư để xem nội dung.</div>';
+    
+        const paneEl =
+          (typeof readerPane !== 'undefined' && readerPane) ||
+          document.getElementById('readerPane');
+        if (paneEl) {
+          paneEl.innerHTML = '<div class="empty">Chọn một thư để xem nội dung.</div>';
+        }
         renderList();
       });
     });
