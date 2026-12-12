@@ -229,7 +229,7 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbxwztRueVhZMNqS5IFaULADzTfn7o8Kt8NQhESOwUvlmpfV7xRomcby22omejNimQYyPg/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbw7u8zTR3M4niUB5FMnCK2GIhGGhV9fudw1lLSL-GLczuvZyfMEbCzecUTCmgxX76HFfw/exec';
     const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB mỗi tệp
 
     const state = {
@@ -1384,7 +1384,101 @@
         }
       });
     }
+
+    (() => {
+    const toggleBtn = document.getElementById('chatToggleBtn');
+    const panel = document.getElementById('chatPanel');
+    const icon = document.getElementById('chatToggleIcon');
+    const messagesEl = document.getElementById('chatMessages');
+    const formEl = document.getElementById('chatForm');
+    const inputEl = document.getElementById('chatInput');
+    let chatTimer = null;
+  
+    function renderChatMessages(list = []) {
+      if (!messagesEl) return;
+      if (!Array.isArray(list) || list.length === 0) {
+        messagesEl.innerHTML = '<div style="color:#64748b;text-align:center;padding:16px 0;">Chưa có tin nhắn nào.</div>';
+        return;
+      }
+  
+      const myEmail = String((state && state.user && state.user.email) || '').trim().toLowerCase();
+      messagesEl.innerHTML = list.map((m) => {
+        const sender = String(m.sender || '').trim().toLowerCase();
+        const isMine = sender && sender === myEmail;
+        const safeSender = typeof escapeHtml === 'function' ? escapeHtml(m.sender || '') : String(m.sender || '');
+        const safeText = typeof escapeHtml === 'function' ? escapeHtml(m.text || '') : String(m.text || '');
+  
+        return `
+          <div style="align-self:${isMine ? 'flex-end' : 'flex-start'};max-width:82%;background:${isMine ? '#dbeafe' : '#ffffff'};border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;">
+            <div style="font-size:11px;color:#475569;margin-bottom:2px;">${safeSender}</div>
+            <div style="word-break:break-word;color:#0f172a;">${safeText}</div>
+          </div>
+        `;
+      }).join('');
+  
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+  
+    async function loadChatMessages() {
+      if (!state || !state.token || typeof apiPost !== 'function') return;
+      try {
+        const res = await apiPost({ action: 'getChats' });
+        if (res && res.ok && Array.isArray(res.messages)) {
+          renderChatMessages(res.messages);
+        }
+      } catch (_) {}
+    }
+  
+    if (toggleBtn && panel) {
+      toggleBtn.addEventListener('click', async () => {
+        const willOpen = panel.style.display === 'none';
+        panel.style.display = willOpen ? 'block' : 'none';
+        if (icon) icon.textContent = willOpen ? '−' : '+';
+  
+        if (willOpen) {
+          await loadChatMessages();
+          if (inputEl) inputEl.focus();
+          clearInterval(chatTimer);
+          chatTimer = setInterval(loadChatMessages, 8000);
+        } else {
+          clearInterval(chatTimer);
+        }
+      });
+    }
+  
+    if (formEl && inputEl) {
+      formEl.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = String(inputEl.value || '').trim();
+        if (!text || typeof apiPost !== 'function') return;
+  
+        inputEl.value = '';
+        try {
+          const res = await apiPost({ action: 'sendChat', text });
+          if (res && res.ok) {
+            await loadChatMessages();
+          }
+        } catch (_) {}
+      });
+    }
+  })();
     
   </script>
+  
+  <div id="chatBoxWidget" style="position:fixed;right:18px;bottom:18px;width:320px;max-width:calc(100vw - 32px);z-index:999;font-family:inherit;">
+  <button type="button" id="chatToggleBtn" style="width:100%;padding:10px 14px;border-radius:10px;border:1px solid var(--border,#cbd5e1);background:#2563eb;color:#fff;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:space-between;">
+    <span>Chat nội bộ</span>
+    <span id="chatToggleIcon">+</span>
+  </button>
+
+  <div id="chatPanel" style="display:none;margin-top:8px;background:#fff;border:1px solid var(--border,#cbd5e1);border-radius:10px;box-shadow:0 10px 25px rgba(0,0,0,.12);overflow:hidden;">
+    <div id="chatMessages" style="height:240px;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#f8fafc;font-size:13px;"></div>
+
+    <form id="chatForm" style="display:flex;gap:6px;padding:8px;border-top:1px solid var(--border,#e2e8f0);background:#fff;">
+      <input type="text" id="chatInput" required placeholder="Nhập tin nhắn..." autocomplete="off" style="flex:1;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;" />
+      <button type="submit" style="padding:7px 12px;border-radius:6px;border:none;background:#2563eb;color:#fff;font-size:13px;cursor:pointer;">Gửi</button>
+    </form>
+  </div>
+</div>
 </body>
 </html>
