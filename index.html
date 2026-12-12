@@ -1876,6 +1876,78 @@
   
   window.resetActiveDraftId = () => { activeDraftId = ''; };
 })();
+
+document.addEventListener('click', async (e) => {
+  // 1. Xử lý nút Xóa thư nháp
+  const delBtn = e.target && e.target.closest ? e.target.closest('.delete-draft-btn') : null;
+  if (delBtn) {
+    e.stopPropagation();
+    const draftId = delBtn.getAttribute('data-id');
+    if (!draftId) return;
+    if (!window.confirm('Bạn có chắc muốn xóa thư nháp này không?')) return;
+
+    delBtn.disabled = true;
+    try {
+      const res = await apiPost({ action: 'deleteDraft', id: draftId });
+      if (res && res.ok) {
+        if (window.currentDraftId === draftId) window.currentDraftId = null;
+        if (typeof window.loadDrafts === 'function') window.loadDrafts();
+        if (typeof showStatus === 'function') showStatus('Đã xóa thư nháp.');
+      } else {
+        delBtn.disabled = false;
+        if (typeof showStatus === 'function') showStatus((res && res.error) || 'Xóa nháp thất bại', true);
+      }
+    } catch (err) {
+      delBtn.disabled = false;
+      if (typeof showStatus === 'function') showStatus(err.message || 'Lỗi kết nối máy chủ', true);
+    }
+    return;
+  }
+
+  // 2. Xử lý click vào một dòng thư nháp để mở lên soạn tiếp
+  const draftRow = e.target && e.target.closest ? e.target.closest('.draft-item') : null;
+  if (!draftRow) return;
+
+  let draft = null;
+  try {
+    draft = JSON.parse(decodeURIComponent(draftRow.getAttribute('data-draft') || ''));
+  } catch (_) {}
+  if (!draft) return;
+
+  // Lưu ID bản nháp đang mở để khi bấm "Lưu nháp" hoặc "Gửi" sẽ cập nhật/xóa đúng bản này
+  window.currentDraftId = draft.id || null;
+
+  // Mở khung soạn thư của ứng dụng
+  const composeBtn =
+    document.getElementById('composeBtn') ||
+    document.getElementById('btnCompose') ||
+    [...document.querySelectorAll('button, a')].find(el => {
+      const t = String(el.textContent || '').trim().toLowerCase();
+      return t === 'soạn thư' || t.startsWith('soạn thư');
+    });
+
+  if (typeof openCompose === 'function') {
+    openCompose();
+  } else if (composeBtn) {
+    composeBtn.click();
+  }
+
+  // Điền dữ liệu bản nháp vào các ô nhập sau khi form soạn thư hiển thị
+  setTimeout(() => {
+    const toEl = document.getElementById('compTo');
+    const ccEl = document.getElementById('compCc');
+    const subEl = document.getElementById('compSubject');
+    const bodyEl = document.getElementById('compBody');
+
+    if (toEl) toEl.value = draft.to || '';
+    if (ccEl) {
+      ccEl.value = draft.cc || '';
+      if (draft.cc && ccEl.parentElement) ccEl.parentElement.style.display = '';
+    }
+    if (subEl) subEl.value = draft.subject || '';
+    if (bodyEl) bodyEl.value = draft.body || '';
+  }, 50);
+});
   
 </script>
   
