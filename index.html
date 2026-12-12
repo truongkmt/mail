@@ -1800,11 +1800,25 @@
   }
   
   async function loadDrafts() {
-    if (window.isDraftsTabActive === false) return;    
+    if (window.isDraftsTabActive === false) return;
     if (typeof apiPost !== 'function') return;
+  
     const listEl = getMailListContainer();
     if (!listEl) return;
+  
+    // Ẩn khu vực quản lý tài khoản nếu đang hiển thị
+    const adminSec =
+      document.getElementById('adminUsersSection') ||
+      document.querySelector('[data-section="admin-users"], .admin-users-wrap');
+    if (adminSec) {
+      adminSec.style.display = 'none';
+    }
+  
+    // Bật lại vùng danh sách thư (và phần tử cha nếu đang bị ẩn)
     listEl.style.display = '';
+    if (listEl.parentElement && listEl.parentElement.style.display === 'none') {
+      listEl.parentElement.style.display = '';
+    }
   
     try {
       const res = await apiPost({ action: 'getDrafts' });
