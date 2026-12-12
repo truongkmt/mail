@@ -146,6 +146,7 @@
           <span id="unreadCount"></span>
         </button>
         <button class="nav-btn" data-tab="sent">Thư đã gửi</button>
+        <button type="button" class="folder-btn" data-folder="drafts">Thư nháp</button>
         <button class="nav-btn" data-tab="adminUsers" id="adminUsersBtn" style="display:none">Quản lý tài khoản</button>
         <button class="nav-btn" data-tab="changePass">Đổi mật khẩu</button>
       </aside>
@@ -229,7 +230,7 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbw7u8zTR3M4niUB5FMnCK2GIhGGhV9fudw1lLSL-GLczuvZyfMEbCzecUTCmgxX76HFfw/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbz3qi2O_KgsjEl2qtbWVz0501Bz71ws8v2df9tMKO-ukdCNzzBTQlRiY_6Gx876hiMxqw/exec';
     const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB mỗi tệp
 
     const state = {
@@ -763,6 +764,10 @@
             </div>
             <div style="display:flex;gap:8px">
               <button type="submit" id="sendMailBtn">Gửi thư</button>
+              <button type="button" id="saveDraftBtn" style="padding:8px 14px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:13px;font-weight:600;cursor:pointer;">
+                Lưu nháp
+              </button>
+              <span id="draftStatusText" style="font-size:12px;color:#64748b;margin-left:8px;"></span>
               <button type="button" class="secondary" id="cancelComposeBtn">Hủy</button>
             </div>
             <div id="composeMsg" class="err"></div>
@@ -1639,6 +1644,143 @@
       }
     }, 10000);
   })();
+
+  <!-- Lưu nháp -->
+  (() => {
+  let activeDraftId = '';
+
+  function getComposeValues() {
+    const toEl = document.getElementById('composeTo') || document.querySelector('[name="to"]');
+    const subjectEl = document.getElementById('composeSubject') || document.querySelector('[name="subject"]');
+    const bodyEl = document.getElementById('composeBody') || document.querySelector('[name="body"]');
+
+    return {
+      id: activeDraftId,
+      to: toEl ? String(toEl.value || '').trim() : '',
+      subject: subjectEl ? String(subjectEl.value || '').trim() : '',
+      body: bodyEl ? String(bodyEl.value || '') : ''
+    };
+  }
+
+  function setComposeValues(draft = {}) {
+    const toEl = document.getElementById('composeTo') || document.querySelector('[name="to"]');
+    const subjectEl = document.getElementById('composeSubject') || document.querySelector('[name="subject"]');
+    const bodyEl = document.getElementById('composeBody') || document.querySelector('[name="body"]');
+
+    activeDraftId = draft.id ? String(draft.id) : '';
+    if (toEl) toEl.value = draft.to || '';
+    if (subjectEl) subjectEl.value = draft.subject || '';
+    if (bodyEl) bodyEl.value = draft.body || '';
+  }
+
+  function setDraftStatus(text, isError = false) {
+    const statusEl = document.getElementById('draftStatusText');
+    if (!statusEl) return;
+    statusEl.style.color = isError ? '#dc2626' : '#16a34a';
+    statusEl.textContent = text;
+  }
+
+  async function saveCurrentDraft() {
+    if (typeof apiPost !== 'function') return;
+    const data = getComposeValues();
+    if (!data.to && !data.subject && !data.body.trim()) {
+      setDraftStatus('Nhập nội dung trước khi lưu nháp.', true);
+      return;
+    }
+
+    setDraftStatus('Đang lưu nháp...', false);
+    try {
+      const res = await apiPost({
+        action: 'saveDraft',
+        draft: data
+      });
+
+      if (!res || !res.ok) {
+        setDraftStatus((res && res.error) || 'Lưu nháp thất bại.', true);
+        return;
+      }
+
+      if (res.id) {
+        activeDraftId = String(res.id);
+      }
+      setDraftStatus('Đã lưu nháp.');
+      if (typeof loadDrafts === 'function') {
+        await loadDrafts();
+      }
+    } catch (err) {
+      setDraftStatus(err.message || 'Lỗi khi lưu nháp.', true);
+    }
+  }
+
+  async function loadDrafts() {
+    if (typeof apiPost !== 'function') return;
+    const listEl = document.getElementById('draftsList') || document.getElementById('mailList');
+    if (!listEl) return;
+
+    try {
+      const res = await apiPost({ action: 'getDrafts' });
+      if (!res || !res.ok || !Array.isArray(res.drafts)) return;
+
+      if (res.drafts.length === 0) {
+        listEl.innerHTML = '<div style="padding:16px;color:#64748b;text-align:center;">Chưa có thư nháp nào.</div>';
+        return;
+      }
+
+      listEl.innerHTML = res.drafts.map((d) => {
+        const safeTo = typeof escapeHtml === 'function' ? escapeHtml(d.to || '(Chưa có người nhận)') : (d.to || '(Chưa có người nhận)');
+        const safeSubject = typeof escapeHtml === 'function' ? escapeHtml(d.subject || '(Không tiêu đề)') : (d.subject || '(Không tiêu đề)');
+        const safeSnippet = typeof escapeHtml === 'function' ? escapeHtml(String(d.body || '').slice(0, 80)) : String(d.body || '').slice(0, 80);
+        const rawJson = encodeURIComponent(JSON.stringify(d));
+
+        return `
+          <div class="draft-item" data-draft="${rawJson}" style="padding:10px 12px;border-bottom:1px solid #e2e8f0;cursor:pointer;background:#fff;">
+            <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:#0f172a;">
+              <span>${safeSubject}</span>
+              <button type="button" class="delete-draft-btn" data-id="${escapeHtml ? escapeHtml(d.id) : d.id}" style="padding:2px 8px;font-size:11px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:4px;cursor:pointer;">Xóa</button>
+            </div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;">Đến: ${safeTo}</div>
+            <div style="font-size:12px;color:#64748b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${safeSnippet}</div>
+          </div>
+        `;
+      }).join('');
+    } catch (_) {}
+  }
+
+  document.addEventListener('click', async (e) => {
+    if (e.target && e.target.closest && e.target.closest('#saveDraftBtn')) {
+      await saveCurrentDraft();
+      return;
+    }
+
+    const delBtn = e.target && e.target.closest ? e.target.closest('.delete-draft-btn') : null;
+    if (delBtn) {
+      e.stopPropagation();
+      const draftId = delBtn.getAttribute('data-id');
+      if (!draftId || typeof apiPost !== 'function') return;
+      try {
+        const res = await apiPost({ action: 'deleteDraft', id: draftId });
+        if (res && res.ok) {
+          if (activeDraftId === draftId) activeDraftId = '';
+          await loadDrafts();
+        }
+      } catch (_) {}
+      return;
+    }
+
+    const item = e.target && e.target.closest ? e.target.closest('.draft-item') : null;
+    if (item) {
+      try {
+        const d = JSON.parse(decodeURIComponent(item.getAttribute('data-draft') || '{}'));
+        setComposeValues(d);
+        setDraftStatus('Đang chỉnh sửa bản nháp.');
+      } catch (_) {}
+    }
+  });
+
+  window.loadDrafts = loadDrafts;
+  window.resetActiveDraftId = () => { activeDraftId = ''; };
+})();
+  
 </script>
   
 <!-- <script>
