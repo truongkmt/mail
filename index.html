@@ -1480,5 +1480,89 @@
     </form>
   </div>
 </div>
+<script>
+  (function () {
+    let chatTimer = null;
+
+    function renderChatMessages(list = []) {
+      const messagesEl = document.getElementById('chatMessages');
+      if (!messagesEl) return;
+
+      if (!Array.isArray(list) || list.length === 0) {
+        messagesEl.innerHTML = '<div style="color:#64748b;text-align:center;padding:16px 0;">Chưa có tin nhắn nào.</div>';
+        return;
+      }
+
+      const myEmail = String((typeof state !== 'undefined' && state.user && state.user.email) || '').trim().toLowerCase();
+      messagesEl.innerHTML = list.map((m) => {
+        const sender = String(m.sender || '').trim().toLowerCase();
+        const isMine = sender && sender === myEmail;
+        const safeSender = typeof escapeHtml === 'function' ? escapeHtml(m.sender || '') : String(m.sender || '');
+        const safeText = typeof escapeHtml === 'function' ? escapeHtml(m.text || '') : String(m.text || '');
+
+        return `
+          <div style="align-self:${isMine ? 'flex-end' : 'flex-start'};max-width:82%;background:${isMine ? '#dbeafe' : '#ffffff'};border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;">
+            <div style="font-size:11px;color:#475569;margin-bottom:2px;">${safeSender}</div>
+            <div style="word-break:break-word;color:#0f172a;">${safeText}</div>
+          </div>
+        `;
+      }).join('');
+
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    async function loadChatMessages() {
+      if (typeof state === 'undefined' || !state.token || typeof apiPost !== 'function') return;
+      try {
+        const res = await apiPost({ action: 'getChats' });
+        if (res && res.ok && Array.isArray(res.messages)) {
+          renderChatMessages(res.messages);
+        }
+      } catch (_) {}
+    }
+
+    document.addEventListener('click', async (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('#chatToggleBtn') : null;
+      if (!btn) return;
+
+      const panel = document.getElementById('chatPanel');
+      const icon = document.getElementById('chatToggleIcon');
+      const inputEl = document.getElementById('chatInput');
+      if (!panel) return;
+
+      const willOpen = panel.style.display !== 'block';
+      panel.style.display = willOpen ? 'block' : 'none';
+      if (icon) icon.textContent = willOpen ? '−' : '+';
+
+      if (willOpen) {
+        await loadChatMessages();
+        if (inputEl) inputEl.focus();
+        clearInterval(chatTimer);
+        chatTimer = setInterval(loadChatMessages, 8000);
+      } else {
+        clearInterval(chatTimer);
+      }
+    });
+
+    document.addEventListener('submit', async (e) => {
+      const form = e.target && e.target.closest ? e.target.closest('#chatForm') : null;
+      if (!form) return;
+
+      e.preventDefault();
+      const inputEl = document.getElementById('chatInput');
+      const text = inputEl ? String(inputEl.value || '').trim() : '';
+      if (!text || typeof apiPost !== 'function') return;
+
+      inputEl.value = '';
+      try {
+        const res = await apiPost({ action: 'sendChat', text });
+        if (res && res.ok) {
+          await loadChatMessages();
+        }
+      } catch (_) {}
+    });
+  })();
+</script>
+  
 </body>
 </html>
