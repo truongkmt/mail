@@ -1717,6 +1717,15 @@
     }
   }
 
+  function getMailListContainer() {
+    return (
+      document.getElementById('draftsList') ||
+      document.getElementById('mailList') ||
+      document.querySelector('.msg-list-wrap') ||
+      null
+    );
+  }
+    
   async function loadDrafts() {
     if (typeof apiPost !== 'function') return;
     const listEl = document.getElementById('draftsList') || document.getElementById('mailList');
